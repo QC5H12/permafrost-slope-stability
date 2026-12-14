@@ -40,9 +40,8 @@ quarto render                   # rebuilds docs/
 The walkthrough is published on my portfolio site: copy the contents of `docs/` into
 `projects/permafrost-slope-stability/` in the `qc5h12.github.io` repository.
 
-## Equation forms
+## Hydrological formulation
 
-`model.form` in `config.yaml` switches between `corrected` (Montgomery & Dietrich, 1994,
-saturation capped at the surface) and `dissertation` (equations 13 and 15 as submitted),
-so the published figures can be reproduced and compared. The walkthrough explains the
-difference.
+`model.form` in `config.yaml` selects the saturated-depth formulation: `standard`
+(Montgomery & Dietrich, 1994, saturation capped at the ground surface) or `original`
+(the formulation used in the 2026 study, for reproducing its published figures).

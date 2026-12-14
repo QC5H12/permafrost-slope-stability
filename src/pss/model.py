@@ -22,7 +22,7 @@ def unit_weight(rho_g_cm3):
     return np.asarray(rho_g_cm3) * GAMMA_W
 
 
-def saturated_depth(z, ks, q, a, b, beta, *, form="corrected"):
+def saturated_depth(z, ks, q, a, b, beta, *, form="standard"):
     """Depth of saturated flow z_w (m) from steady-state recharge.
 
     z    soil / active-layer depth (m)
@@ -32,40 +32,39 @@ def saturated_depth(z, ks, q, a, b, beta, *, form="corrected"):
     b    contour width, i.e. cell size (m)
     beta slope angle (radians)
 
-    form="corrected" is the standard Montgomery & Dietrich (1994) / SHALSTAB
-    wetness, z_w / z = q a / (ks z b sin beta), capped at 1 because the water
-    table cannot rise above the ground surface.
+    form="standard": Montgomery & Dietrich (1994) / SHALSTAB wetness,
+    z_w / z = q a / (ks z b sin beta), capped at 1 at the ground surface.
 
-    form="dissertation" reproduces eq. 13 exactly as submitted,
-    z_w = z^2 ks b sin beta / (q a), which is uncapped.
+    form="original": the formulation used in the original 2026 study,
+    z_w = z^2 ks b sin beta / (q a), kept so its published figures can be reproduced.
     """
     z, ks, q, a, b, beta = map(np.asarray, (z, ks, q, a, b, beta))
     sinb = np.sin(beta)
     with np.errstate(divide="ignore", invalid="ignore"):
-        if form == "corrected":
+        if form == "standard":
             wetness = (q * a) / (ks * z * b * sinb)
             wetness = np.where(sinb > 0, wetness, 1.0)  # flat cells pond
             return z * np.clip(wetness, 0.0, 1.0)
-        if form == "dissertation":
+        if form == "original":
             return (z**2 * ks * b * sinb) / (q * a)
     raise ValueError(f"unknown form {form!r}")
 
 
-def critical_friction_angle(gamma, z, z_w, beta, *, form="corrected"):
+def critical_friction_angle(gamma, z, z_w, beta, *, form="standard"):
     """Friction angle (degrees) needed for FS = 1 in a cohesionless thawed soil.
 
-    form="corrected": tan(phi) = gamma z sin(b) cos(b) / ((gamma z - gamma_w z_w) cos^2 b)
-                               = tan(b) * gamma z / (gamma z - gamma_w z_w)
-    form="dissertation": eq. 15 as submitted (sin b over cos^2 b).
+    form="standard": tan(phi) = gamma z sin(b) cos(b) / ((gamma z - gamma_w z_w) cos^2 b)
+                             = tan(b) * gamma z / (gamma z - gamma_w z_w)
+    form="original": the formulation used in the original 2026 study.
 
     Negative values mean pore pressure exceeds normal stress (sigma' < 0).
     """
     gamma, z, z_w, beta = map(np.asarray, (gamma, z, z_w, beta))
     effective = gamma * z - GAMMA_W * z_w
     with np.errstate(divide="ignore", invalid="ignore"):
-        if form == "corrected":
+        if form == "standard":
             tan_phi = np.tan(beta) * gamma * z / effective
-        elif form == "dissertation":
+        elif form == "original":
             tan_phi = gamma * z * np.sin(beta) / (effective * np.cos(beta) ** 2)
         else:
             raise ValueError(f"unknown form {form!r}")

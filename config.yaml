@@ -5,7 +5,7 @@ study_area:
   resolution_m: 10                           # dissertation used 5 m IFSAR
 
 model:
-  form: corrected        # "corrected" or "dissertation" (equations as submitted)
+  form: standard         # "standard" or "original" (formulation of the 2026 study)
   b: null                # contour width; null = cell size
 
 inputs:
