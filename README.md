@@ -4,7 +4,7 @@ A reproducible Python rebuild of my BSc Geography dissertation (University of So
 *Modelling climate-driven changes in permafrost-controlled slope stability using a
 thermo-hydro-mechanical framework.*
 
-**Walkthrough:** <https://qc5h12.github.io/permafrost-slope-stability/>
+**Walkthrough:** <https://qc5h12.github.io/projects/permafrost-slope-stability/>
 
 The model couples an infinite-slope limit-equilibrium model (critical friction angle
 for a thawed, partly saturated slope) with a permafrost probability model driven by
@@ -24,7 +24,7 @@ src/pss/
   validation.py   presence/absence sampling, logistic regression ROC/AUC
   pipeline.py     runs every stage from config.yaml
 tests/            unit tests for each equation
-walkthrough/      Quarto source for the web page (rendered into docs/)
+index.qmd         Quarto source for the walkthrough page (rendered into docs/)
 data/README.md    where each input dataset comes from
 ```
 
@@ -36,6 +36,9 @@ pytest
 python -m pss.pipeline          # stages run as far as the inputs in data/raw allow
 quarto render                   # rebuilds docs/
 ```
+
+The walkthrough is published on my portfolio site: copy the contents of `docs/` into
+`projects/permafrost-slope-stability/` in the `qc5h12.github.io` repository.
 
 ## Equation forms
 
