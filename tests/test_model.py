@@ -18,7 +18,7 @@ def test_fs_is_one_at_critical_angle():
     assert model.factor_of_safety(phi, gamma, z, zw, beta) == pytest.approx(1.0)
 
 
-def test_corrected_wetness_rises_with_area_and_is_capped():
+def test_standard_wetness_rises_with_area_and_is_capped():
     beta = np.radians(20)
     small = model.saturated_depth(1.0, 50.0, 0.3, 100.0, 5.0, beta)
     big = model.saturated_depth(1.0, 50.0, 0.3, 1e7, 5.0, beta)
@@ -26,7 +26,7 @@ def test_corrected_wetness_rises_with_area_and_is_capped():
     assert big == pytest.approx(1.0)
 
 
-def test_corrected_phi_never_negative_when_gamma_exceeds_water():
+def test_standard_phi_never_negative_when_gamma_exceeds_water():
     rng = np.random.default_rng(0)
     beta = np.radians(rng.uniform(1, 60, 1000))
     zw = model.saturated_depth(1.0, 10.0, rng.uniform(0.01, 1, 1000),

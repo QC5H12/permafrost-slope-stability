@@ -200,7 +200,7 @@ window.Quarto = {
   <li><a href="#results-from-the-dissertation" id="toc-results-from-the-dissertation" class="nav-link" data-scroll-target="#results-from-the-dissertation">Results from the dissertation</a></li>
   <li><a href="#pipeline" id="toc-pipeline" class="nav-link" data-scroll-target="#pipeline">Pipeline</a></li>
   <li><a href="#stage-1-terrain" id="toc-stage-1-terrain" class="nav-link" data-scroll-target="#stage-1-terrain">Stage 1: terrain</a></li>
-  <li><a href="#stage-4-the-mechanics-and-a-correction" id="toc-stage-4-the-mechanics-and-a-correction" class="nav-link" data-scroll-target="#stage-4-the-mechanics-and-a-correction">Stage 4: the mechanics, and a correction</a></li>
+  <li><a href="#stage-4-the-mechanics" id="toc-stage-4-the-mechanics" class="nav-link" data-scroll-target="#stage-4-the-mechanics">Stage 4: the mechanics</a></li>
   <li><a href="#stage-5-the-thermal-control" id="toc-stage-5-the-thermal-control" class="nav-link" data-scroll-target="#stage-5-the-thermal-control">Stage 5: the thermal control</a></li>
   <li><a href="#stages-2-3-5-and-6-coming-next" id="toc-stages-2-3-5-and-6-coming-next" class="nav-link" data-scroll-target="#stages-2-3-5-and-6-coming-next">Stages 2, 3, 5 and 6: coming next</a></li>
   <li><a href="#reproduce-it" id="toc-reproduce-it" class="nav-link" data-scroll-target="#reproduce-it">Reproduce it</a></li>
@@ -266,7 +266,7 @@ I = (1 - P_f)\,\varphi_{crit}
 </section>
 <section id="results-from-the-dissertation" class="level2">
 <h2 class="anchored" data-anchor-id="results-from-the-dissertation">Results from the dissertation</h2>
-<p>These are the published results from the original ArcGIS Pro and R analysis. They cover the whole study area (about 30,000 km²) on the 5 m IFSAR DTM and use the equations as submitted. The rebuilt pipeline will reproduce them with <code>model.form: dissertation</code>, then show how they change with the corrected equations.</p>
+<p>These are the published results from the original ArcGIS Pro and R analysis. They cover the whole study area (about 30,000 km²) on the 5 m IFSAR DTM. The rebuilt pipeline will add full-scale results from open data as the remaining inputs are connected.</p>
 <div class="columns">
 <div class="column" style="width:48%;">
 <p><strong>Stability classes, thawed vs thermally weighted (2010–2019)</strong></p>
@@ -412,14 +412,14 @@ Figure&nbsp;1: Demo tile: slope angle (left) and D8 upslope contributing area (r
 </div>
 </div>
 </div>
-<div id="38760551" class="cell" data-execution_count="3">
+<div id="6d48e236" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <p>The tile has 1.1 million cells, elevations from 736 to 2146 m, a median slope of 21° and 7% of cells steeper than 35°.</p>
 </div>
 </div>
 </section>
-<section id="stage-4-the-mechanics-and-a-correction" class="level2">
-<h2 class="anchored" data-anchor-id="stage-4-the-mechanics-and-a-correction">Stage 4: the mechanics, and a correction</h2>
+<section id="stage-4-the-mechanics" class="level2">
+<h2 class="anchored" data-anchor-id="stage-4-the-mechanics">Stage 4: the mechanics</h2>
 <p>For a cohesionless thawed soil of unit weight <span class="math inline">\gamma</span> and depth <span class="math inline">z</span>, with water flowing parallel to the slope at depth <span class="math inline">z_w</span>, the factor of safety is</p>
 <p><span class="math display">
 FS = \frac{(\gamma z - \gamma_w z_w)\cos^2\beta\,\tan\varphi}{\gamma z \sin\beta\cos\beta}.
@@ -432,65 +432,49 @@ FS = \frac{(\gamma z - \gamma_w z_w)\cos^2\beta\,\tan\varphi}{\gamma z \sin\beta
 <p><span class="math display">
 \frac{z_w}{z} = \min\!\left(1,\ \frac{q\,a}{k_s\, z\, b \sin\beta}\right).
 </span></p>
-<div class="callout callout-style-default callout-important callout-titled">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-What rebuilding it taught me
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<p>In my submitted dissertation this ratio was <strong>inverted</strong> (<span class="math inline">z_w = z^2 k_s b \sin\beta / qa</span>) and <strong>not capped</strong> at the ground surface, and the <span class="math inline">\varphi_{crit}</span> equation was missing a <span class="math inline">\cos\beta</span>. Writing unit tests for each equation exposed both. The inverted form makes ridges wetter than valleys and lets pore pressure exceed the weight of the soil, which is where the dissertation’s 17.6% of “unconditionally unstable” (negative <span class="math inline">\varphi_{crit}</span>) terrain came from. With the corrected form, <span class="math inline">\varphi_{crit}</span> can never be negative because soil is denser than water.</p>
-<p>The pipeline keeps both versions behind one setting (<code>model.form</code>), so the published numbers can still be reproduced and compared.</p>
-</div>
-</div>
-<p>The figure below runs both forms on the real terrain of the demo tile. Soil and recharge are held at <strong>illustrative constants</strong> here (<span class="math inline">z</span> = 1 m, <span class="math inline">k_s</span> = 30 m/yr, <span class="math inline">q</span> = 0.3 m/yr, <span class="math inline">\gamma</span> = 16.7 kN/m³) to isolate the effect of the equation. They are not the calibrated inputs.</p>
-<div id="cell-fig-forms" class="cell" data-execution_count="4">
+<p>Capping saturation at the ground surface keeps <span class="math inline">\gamma z - \gamma_w z_w</span> positive (soil is denser than water), so <span class="math inline">\varphi_{crit}</span> rises smoothly from the slope angle on dry ridges towards about twice the slope angle in saturated hollows.</p>
+<p>As a preview, the figure below runs the mechanics on the demo tile with soil and recharge held at <strong>illustrative constants</strong> (<span class="math inline">z</span> = 1 m, <span class="math inline">k_s</span> = 30 m/yr, <span class="math inline">q</span> = 0.3 m/yr, <span class="math inline">\gamma</span> = 16.7 kN/m³). These are not the calibrated inputs, which come from SSURGO, Permafrost_cci and the National Hydrologic Model in the full run.</p>
+<div id="cell-fig-phi" class="cell" data-execution_count="4">
 <details class="code-fold">
 <summary>Show code</summary>
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>z, ks, q, gamma <span class="op">=</span> <span class="fl">1.0</span>, <span class="fl">30.0</span>, <span class="fl">0.3</span>, model.unit_weight(model.wet_bulk_density(<span class="fl">1.4</span>, <span class="fl">0.3</span>))</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>beta <span class="op">=</span> np.radians(slope)</span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>ok <span class="op">=</span> np.isfinite(beta) <span class="op">&amp;</span> (beta <span class="op">&gt;</span> np.radians(<span class="dv">1</span>))</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>zw_c <span class="op">=</span> model.saturated_depth(z, ks, q, area, cell, beta, form<span class="op">=</span><span class="st">"corrected"</span>)</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>zw_d <span class="op">=</span> model.saturated_depth(z, ks, q, area, cell, beta, form<span class="op">=</span><span class="st">"dissertation"</span>)</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>phi_c <span class="op">=</span> model.critical_friction_angle(gamma, z, zw_c, beta, form<span class="op">=</span><span class="st">"corrected"</span>)</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>phi_d <span class="op">=</span> model.critical_friction_angle(gamma, z, zw_d, beta, form<span class="op">=</span><span class="st">"dissertation"</span>)</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>rng <span class="op">=</span> np.random.default_rng(<span class="dv">1</span>)</span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>idx <span class="op">=</span> rng.choice(np.flatnonzero(ok), <span class="dv">6000</span>, replace<span class="op">=</span><span class="va">False</span>)</span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(constrained_layout<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>ax.scatter(area.ravel()[idx], zw_d.ravel()[idx] <span class="op">/</span> z, s<span class="op">=</span><span class="dv">4</span>, color<span class="op">=</span>ORANGE, alpha<span class="op">=</span><span class="fl">0.4</span>, lw<span class="op">=</span><span class="dv">0</span>, label<span class="op">=</span><span class="st">"As submitted"</span>)</span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>ax.scatter(area.ravel()[idx], zw_c.ravel()[idx] <span class="op">/</span> z, s<span class="op">=</span><span class="dv">4</span>, color<span class="op">=</span>BLUE, alpha<span class="op">=</span><span class="fl">0.4</span>, lw<span class="op">=</span><span class="dv">0</span>, label<span class="op">=</span><span class="st">"Corrected"</span>)</span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>ax.axhline(<span class="dv">1</span>, color<span class="op">=</span><span class="st">"#666666"</span>, lw<span class="op">=</span><span class="dv">1</span>, ls<span class="op">=</span><span class="st">"--"</span>)</span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>ax.annotate(<span class="st">"ground surface"</span>, (area.ravel()[idx].<span class="bu">max</span>(), <span class="dv">1</span>), ha<span class="op">=</span><span class="st">"right"</span>, va<span class="op">=</span><span class="st">"bottom"</span>, color<span class="op">=</span><span class="st">"#666666"</span>, fontsize<span class="op">=</span><span class="dv">9</span>)</span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>ax.<span class="bu">set</span>(xscale<span class="op">=</span><span class="st">"log"</span>, yscale<span class="op">=</span><span class="st">"log"</span>, xlabel<span class="op">=</span><span class="st">"Upslope area (m²)"</span>, ylabel<span class="op">=</span><span class="st">"z_w / z"</span>)</span>
-<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>ax.legend(frameon<span class="op">=</span><span class="va">False</span>, markerscale<span class="op">=</span><span class="dv">3</span>)<span class="op">;</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>zw <span class="op">=</span> model.saturated_depth(z, ks, q, area, cell, beta)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>phi <span class="op">=</span> model.critical_friction_angle(gamma, z, zw, beta)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>fig, axes <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">9</span>, <span class="fl">4.2</span>), constrained_layout<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>                         gridspec_kw<span class="op">=</span>{<span class="st">"width_ratios"</span>: [<span class="fl">1.1</span>, <span class="dv">1</span>]})</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">0</span>].imshow(hs, cmap<span class="op">=</span><span class="st">"gray"</span>, extent<span class="op">=</span>ext, vmin<span class="op">=-</span><span class="fl">0.2</span>, vmax<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>im <span class="op">=</span> axes[<span class="dv">0</span>].imshow(phi, cmap<span class="op">=</span><span class="st">"Blues"</span>, alpha<span class="op">=</span><span class="fl">0.8</span>, extent<span class="op">=</span>ext, vmin<span class="op">=</span><span class="dv">0</span>, vmax<span class="op">=</span><span class="dv">60</span>)</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">0</span>].grid(<span class="va">False</span>)<span class="op">;</span> axes[<span class="dv">0</span>].<span class="bu">set</span>(xlabel<span class="op">=</span><span class="st">"km"</span>, ylabel<span class="op">=</span><span class="st">"km"</span>)</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>fig.colorbar(im, ax<span class="op">=</span>axes[<span class="dv">0</span>], shrink<span class="op">=</span><span class="fl">0.8</span>, label<span class="op">=</span><span class="st">"φ_crit (°)"</span>)</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">0</span>].set_title(<span class="st">"Critical friction angle"</span>, loc<span class="op">=</span><span class="st">"left"</span>)</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>ok <span class="op">=</span> np.isfinite(phi)</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">1</span>].hist(phi[ok], bins<span class="op">=</span>np.arange(<span class="dv">0</span>, <span class="dv">91</span>, <span class="fl">2.5</span>), color<span class="op">=</span>BLUE, edgecolor<span class="op">=</span><span class="st">"white"</span>, linewidth<span class="op">=</span><span class="fl">0.5</span>)</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> edge <span class="kw">in</span> (<span class="dv">20</span>, <span class="dv">35</span>, <span class="dv">45</span>):</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    axes[<span class="dv">1</span>].axvline(edge, color<span class="op">=</span><span class="st">"#666666"</span>, lw<span class="op">=</span><span class="fl">0.8</span>, ls<span class="op">=</span><span class="st">"--"</span>)</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">1</span>].<span class="bu">set</span>(xlabel<span class="op">=</span><span class="st">"φ_crit (°)"</span>, ylabel<span class="op">=</span><span class="st">"Cells"</span>)</span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">1</span>].set_title(<span class="st">"Distribution, with class boundaries"</span>, loc<span class="op">=</span><span class="st">"left"</span>)<span class="op">;</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </details>
 <div class="cell-output cell-output-display">
-<div id="fig-forms" class="quarto-float quarto-figure quarto-figure-center anchored">
+<div id="fig-phi" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure">
-<div aria-describedby="fig-forms-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="index_files/figure-html/fig-forms-output-1.png" class="img-fluid figure-img">
+<div aria-describedby="fig-phi-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="index_files/figure-html/fig-phi-output-1.png" class="img-fluid figure-img">
 </div>
-<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-forms-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;2: Saturated fraction z_w/z against upslope area for each form, on the demo tile with illustrative constant soil and recharge.
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-phi-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: Preview of the thawed critical friction angle on the demo tile, with illustrative constant soil and recharge.
 </figcaption>
 </figure>
 </div>
 </div>
 </div>
-<div id="20c2d461" class="cell" data-execution_count="5">
-<div class="cell-output cell-output-display cell-output-markdown" data-execution_count="5">
-<p>On this tile the submitted form puts the water table above the ground surface in <strong>23%</strong> of cells and gives negative <span class="math inline">\varphi_{crit}</span> in <strong>13%</strong>. The corrected form gives <strong>0%</strong> negative, and saturation rises with upslope area as it physically should.</p>
-</div>
-</div>
+<p>Under these placeholder inputs most cells are saturated, so the absolute values are not meaningful yet. The map shows the pattern the model produces: required strength concentrates on steep valley walls and in convergent hollows where water collects.</p>
 </section>
 <section id="stage-5-the-thermal-control" class="level2">
 <h2 class="anchored" data-anchor-id="stage-5-the-thermal-control">Stage 5: the thermal control</h2>
 <p>Each surficial deposit type freezes differently. Jorgenson et al.&nbsp;(2008) give the mean annual air temperature at which permafrost probability reaches 90%, 80%, …, 0% for each type. The model interpolates between those thresholds cell by cell, so a warmer decade of MAAT translates directly into a lower <span class="math inline">P_f</span>.</p>
-<div id="cell-fig-thresholds" class="cell" data-execution_count="6">
+<div id="cell-fig-thresholds" class="cell" data-execution_count="5">
 <details class="code-fold">
 <summary>Show code</summary>
 <div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>t <span class="op">=</span> np.linspace(<span class="op">-</span><span class="dv">8</span>, <span class="dv">3</span>, <span class="dv">300</span>)</span>
