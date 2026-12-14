@@ -1,1 +1,1 @@
-Sitemap: https://qc5h12.github.io/permafrost-slope-stability/sitemap.xml
+Sitemap: https://qc5h12.github.io/projects/permafrost-slope-stability/sitemap.xml
