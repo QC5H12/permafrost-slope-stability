@@ -1,0 +1,19 @@
+[project]
+name = "pss"
+version = "0.1.0"
+description = "Permafrost-controlled slope stability in the Alaska Range: a reproducible rebuild of a BSc dissertation"
+requires-python = ">=3.10"
+dependencies = ["numpy", "pandas", "geopandas", "rasterio", "shapely", "scikit-learn", "matplotlib", "pyyaml"]
+
+[project.optional-dependencies]
+dev = ["pytest", "jupyter"]
+
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

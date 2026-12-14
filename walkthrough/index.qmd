@@ -1,0 +1,236 @@
+---
+title: "Modelling permafrost-controlled slope stability in the Alaska Range"
+subtitle: "A reproducible rebuild of my BSc dissertation (University of Southampton, 2026)"
+author: Quinn Leslie
+---
+
+```{python}
+#| echo: false
+import sys, pathlib
+ROOT = pathlib.Path.cwd().parent if pathlib.Path.cwd().name == "walkthrough" else pathlib.Path.cwd()
+sys.path.insert(0, str(ROOT / "src"))
+import numpy as np
+import matplotlib.pyplot as plt
+import matplotlib as mpl
+from pss import grids, model, permafrost
+
+mpl.rcParams.update({
+    "axes.spines.top": False, "axes.spines.right": False,
+    "axes.edgecolor": "#666666", "axes.labelcolor": "#191919",
+    "xtick.color": "#666666", "ytick.color": "#666666",
+    "axes.grid": True, "grid.color": "#e6e6e6", "grid.linewidth": 0.6,
+    "font.size": 10, "figure.figsize": (7, 4),
+})
+BLUE, ORANGE = "#257de0", "#f47230"
+INTERIM = ROOT / "data" / "interim"
+dem, prof = grids.load(INTERIM / "dem.tif")
+slope = grids.load(INTERIM / "slope_deg.tif")[0]
+area = grids.load(INTERIM / "upslope_area.tif")[0]
+cell = prof["transform"].a
+```
+
+My dissertation asked a simple question with an awkward answer: **as permafrost
+thaws, how much of the Alaska Range becomes unable to hold its slopes?**
+The original analysis was done by hand in ArcGIS Pro and R. This page rebuilds it as an open,
+tested Python pipeline that anyone can rerun, from downloading the data to the final
+validation statistics.
+
+::: {.callout-note}
+## Status
+This rebuild is in progress. The terrain stage below runs on real USGS elevation data.
+The soil, hydrology, climate and validation stages are coded and tested, and their
+results will appear here once the input datasets are wired in.
+:::
+
+## The idea in one equation
+
+Regional landslide susceptibility maps usually treat a slope's strength as fixed. In
+permafrost terrain that isn't true: ice binds the soil, and when it thaws the slope
+loses that strength. The model couples two halves:
+
+* a **mechanical–hydrological** half, an infinite-slope limit-equilibrium model that gives the
+  friction angle a thawed slope would need to stay standing, $\varphi_{crit}$, and
+* a **thermal** half, which gives the probability that each cell is still frozen, $P_f$, from
+  mean annual air temperature and the type of surficial deposit (Jorgenson et al., 2008).
+
+They combine into a thaw-weighted instability index:
+
+$$
+I = (1 - P_f)\,\varphi_{crit}
+$$
+
+Running $I$ through decadal climate projections (RCP4.5, 6.0 and 8.5, to 2049) shows where
+warming turns stable ground into unstable ground.
+
+## Pipeline
+
+| Stage | What it does | Module |
+|---|---|---|
+| 1. Terrain | Reads a DEM window, reprojects to Alaska Albers, computes slope (Horn 3×3) and D8 upslope area | `pss.terrain` |
+| 2. Soils | Queries SSURGO via Soil Data Access, then depth- and component-weights bulk density, water content and Ksat (estimated from texture class where Ksat is missing) | `pss.soils` |
+| 3. Hydrology | Active-layer thickness (ESA Permafrost_cci) as failure depth; annual recharge (USGS National Hydrologic Model) | `pss.pipeline` |
+| 4. Mechanics | Saturated depth $z_w$ and critical friction angle $\varphi_{crit}$ | `pss.model` |
+| 5. Thermal | Permafrost probability from MAAT and deposit-specific thresholds; $I$ for each scenario and decade | `pss.permafrost` |
+| 6. Validation | $\varphi_{crit}$ at mapped shallow landslides vs random absences; logistic regression ROC/AUC | `pss.validation` |
+
+## Stage 1: terrain
+
+The demo tile is a 10 × 11 km patch of the Alaska Range beside the Richardson Highway,
+the road corridor and Trans-Alaska Pipeline route that motivated the study. It uses
+the USGS 3DEP 1/3 arc-second DEM, which in Alaska is derived from the same IFSAR
+survey as the 5 m DTM used in the dissertation. The pipeline streams only the
+window it needs from the cloud-optimised GeoTIFF.
+
+```{python}
+#| label: fig-terrain
+#| fig-cap: "Demo tile: slope angle (left) and D8 upslope contributing area (right), 10 m grid."
+def hillshade(z, az=315, alt=45):
+    gy, gx = np.gradient(z, cell)
+    sl = np.pi / 2 - np.arctan(np.hypot(gx, gy))
+    asp = np.arctan2(-gx, gy)
+    a, b = np.radians(az), np.radians(alt)
+    return np.sin(b) * np.sin(sl) + np.cos(b) * np.cos(sl) * np.cos(a - asp)
+
+hs = hillshade(dem)
+ext = [0, dem.shape[1] * cell / 1000, 0, dem.shape[0] * cell / 1000]
+fig, axes = plt.subplots(1, 2, figsize=(9, 4.2), constrained_layout=True)
+for ax in axes:
+    ax.imshow(hs, cmap="gray", extent=ext, vmin=-0.2, vmax=1)
+    ax.grid(False); ax.set_xlabel("km"); 
+axes[0].set_ylabel("km")
+im = axes[0].imshow(slope, cmap="Blues", alpha=0.75, extent=ext, vmin=0, vmax=60)
+fig.colorbar(im, ax=axes[0], shrink=0.8, label="Slope (°)")
+im = axes[1].imshow(np.log10(area), cmap="Blues", alpha=0.8, extent=ext, vmin=2, vmax=6)
+fig.colorbar(im, ax=axes[1], shrink=0.8, label="log₁₀ upslope area (m²)")
+axes[0].set_title("Slope", loc="left"); axes[1].set_title("Flow accumulation", loc="left");
+```
+
+```{python}
+#| echo: false
+from IPython.display import Markdown
+Markdown(f"The tile has {np.isfinite(dem).sum()/1e6:.1f} million cells, elevations from "
+         f"{np.nanmin(dem):.0f} to {np.nanmax(dem):.0f} m, a median slope of "
+         f"{np.nanmedian(slope):.0f}° and {100*np.nanmean(slope>35):.0f}% of cells steeper than 35°.")
+```
+
+## Stage 4: the mechanics, and a correction
+
+For a cohesionless thawed soil of unit weight $\gamma$ and depth $z$, with water flowing
+parallel to the slope at depth $z_w$, the factor of safety is
+
+$$
+FS = \frac{(\gamma z - \gamma_w z_w)\cos^2\beta\,\tan\varphi}{\gamma z \sin\beta\cos\beta}.
+$$
+
+Friction angles of thawing soils are poorly known, so instead of assuming one I solve for
+the angle at which $FS = 1$:
+
+$$
+\varphi_{crit} = \tan^{-1}\!\left(\frac{\gamma z}{\gamma z - \gamma_w z_w}\tan\beta\right).
+$$
+
+The saturated depth comes from steady-state recharge $q$ draining through upslope area
+$a$ across a contour of width $b$ (Montgomery & Dietrich, 1994):
+
+$$
+\frac{z_w}{z} = \min\!\left(1,\ \frac{q\,a}{k_s\, z\, b \sin\beta}\right).
+$$
+
+::: {.callout-important}
+## What rebuilding it taught me
+In my submitted dissertation this ratio was **inverted** ($z_w = z^2 k_s b \sin\beta / qa$)
+and **not capped** at the ground surface, and the $\varphi_{crit}$ equation was missing a
+$\cos\beta$. Writing unit tests for each equation exposed both. The inverted form makes
+ridges wetter than valleys and lets pore pressure exceed the weight of the soil, which is
+where the dissertation's 17.6% of "unconditionally unstable" (negative $\varphi_{crit}$)
+terrain came from. With the corrected form, $\varphi_{crit}$ can never be negative because
+soil is denser than water.
+
+The pipeline keeps both versions behind one setting (`model.form`), so the published numbers
+can still be reproduced and compared.
+:::
+
+The figure below runs both forms on the real terrain of the demo tile. Soil and recharge
+are held at **illustrative constants** here ($z$ = 1 m, $k_s$ = 30 m/yr, $q$ = 0.3 m/yr,
+$\gamma$ = 16.7 kN/m³) to isolate the effect of the equation. They are not the
+calibrated inputs.
+
+```{python}
+#| label: fig-forms
+#| fig-cap: "Saturated fraction z_w/z against upslope area for each form, on the demo tile with illustrative constant soil and recharge."
+z, ks, q, gamma = 1.0, 30.0, 0.3, model.unit_weight(model.wet_bulk_density(1.4, 0.3))
+beta = np.radians(slope)
+ok = np.isfinite(beta) & (beta > np.radians(1))
+zw_c = model.saturated_depth(z, ks, q, area, cell, beta, form="corrected")
+zw_d = model.saturated_depth(z, ks, q, area, cell, beta, form="dissertation")
+phi_c = model.critical_friction_angle(gamma, z, zw_c, beta, form="corrected")
+phi_d = model.critical_friction_angle(gamma, z, zw_d, beta, form="dissertation")
+
+rng = np.random.default_rng(1)
+idx = rng.choice(np.flatnonzero(ok), 6000, replace=False)
+fig, ax = plt.subplots(constrained_layout=True)
+ax.scatter(area.ravel()[idx], zw_d.ravel()[idx] / z, s=4, color=ORANGE, alpha=0.4, lw=0, label="As submitted")
+ax.scatter(area.ravel()[idx], zw_c.ravel()[idx] / z, s=4, color=BLUE, alpha=0.4, lw=0, label="Corrected")
+ax.axhline(1, color="#666666", lw=1, ls="--")
+ax.annotate("ground surface", (area.ravel()[idx].max(), 1), ha="right", va="bottom", color="#666666", fontsize=9)
+ax.set(xscale="log", yscale="log", xlabel="Upslope area (m²)", ylabel="z_w / z")
+ax.legend(frameon=False, markerscale=3);
+```
+
+```{python}
+#| echo: false
+Markdown(f"On this tile the submitted form puts the water table above the ground surface in "
+         f"**{100*np.mean(zw_d[ok] > z):.0f}%** of cells and gives negative $\\varphi_{{crit}}$ in "
+         f"**{100*np.mean(phi_d[ok] < 0):.0f}%**. The corrected form gives "
+         f"**{100*np.mean(phi_c[ok] < 0):.0f}%** negative, and saturation rises with upslope area as it physically should.")
+```
+
+## Stage 5: the thermal control
+
+Each surficial deposit type freezes differently. Jorgenson et al. (2008) give the mean
+annual air temperature at which permafrost probability reaches 90%, 80%, …, 0% for each
+type. The model interpolates between those thresholds cell by cell, so a warmer decade
+of MAAT translates directly into a lower $P_f$.
+
+```{python}
+#| label: fig-thresholds
+#| fig-cap: "Permafrost probability against MAAT for three contrasting deposit types (Jorgenson et al., 2008)."
+t = np.linspace(-8, 3, 300)
+fig, ax = plt.subplots(constrained_layout=True)
+for name, col in [("Bedrock", BLUE), ("Eolian: loess", ORANGE), ("Fluvial: active-inactive", "#00b894")]:
+    ax.plot(t, 100 * permafrost.probability(t, name), color=col, lw=2)
+    ax.annotate(name, (t[120], 100 * permafrost.probability(t[120], name)), xytext=(8, 6),
+                textcoords="offset points", color="#191919", fontsize=9)
+ax.set(xlabel="Mean annual air temperature (°C)", ylabel="Permafrost probability (%)", ylim=(-2, 95));
+```
+
+## Stages 2, 3, 5 and 6: coming next
+
+These stages are implemented in the repository and unit-tested. Their maps, scenario
+tables and validation curves will be added once the full inputs are connected:
+
+* SSURGO soil properties (Soil Data Access),
+* ESA Permafrost_cci active-layer thickness v5,
+* USGS National Hydrologic Model recharge, aggregated to HUC12,
+* the Geologic Map of Alaska crosswalked to Jorgenson deposit types,
+* decadal MAAT projections for RCP4.5, 6.0 and 8.5, and
+* the Alaska landslide inventory (Nicolazzo & Larsen, 2025) for validation.
+
+## Reproduce it
+
+```bash
+git clone https://github.com/qc5h12/permafrost-slope-stability
+cd permafrost-slope-stability
+conda env create -f environment.yml && conda activate pss
+pytest                     # equation tests
+python -m pss.pipeline     # runs every stage whose inputs are present
+quarto render              # rebuilds this page into docs/
+```
+
+## References
+
+- Jorgenson, T. et al. (2008) *Permafrost characteristics of Alaska*. Ninth International Conference on Permafrost.
+- Montgomery, D.R. and Dietrich, W.E. (1994) A physically based model for the topographic control on shallow landsliding. *Water Resources Research*, 30(4), 1153–1171.
+- Nicolazzo, J.A. and Larsen, M.C. (2025) *Alaska landslide inventory database*. Alaska DGGS. <https://doi.org/10.14509/31697>
+- Rawls, W.J., Brakensiek, D.L. and Saxton, K.E. (1982) Estimation of soil water properties. *Transactions of the ASAE*, 25(5), 1316–1320.
+- Westermann, S. et al. (2025) ESA Permafrost_cci active layer thickness, v5.0. NERC EDS CEDA.

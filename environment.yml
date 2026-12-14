@@ -1,0 +1,16 @@
+name: pss
+channels: [conda-forge]
+dependencies:
+  - python=3.12
+  - numpy
+  - pandas
+  - geopandas
+  - rasterio
+  - scikit-learn
+  - matplotlib
+  - pyyaml
+  - pytest
+  - jupyter
+  - pip
+  - pip:
+      - -e .
