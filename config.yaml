@@ -1,0 +1,30 @@
+# Study area and run settings. Paths are relative to the repository root.
+study_area:
+  name: Alaska Range demo tile (Richardson Highway near Isabel Pass)
+  bbox: [-145.75, 63.35, -145.55, 63.45]   # lon/lat W, S, E, N
+  resolution_m: 10                           # dissertation used 5 m IFSAR
+
+model:
+  form: corrected        # "corrected" or "dissertation" (equations as submitted)
+  b: null                # contour width; null = cell size
+
+inputs:
+  dem: https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n64w146/USGS_13_n64w146.tif
+  active_layer_thickness: data/raw/permafrost_cci_alt.tif   # ESA Permafrost_cci ALT v5 (m)
+  recharge: data/raw/nhm_recharge.gpkg                      # NHM HUC12 annual recharge (m/yr), column "q"
+  recharge_column: q
+  surficial_geology: data/raw/geology_jorgenson.gpkg        # Geologic Map of Alaska + Jorgenson deposit crosswalk, column "deposit"
+  landslides: data/raw/alaska_landslides.gpkg               # Alaska landslide inventory, shallow types
+  maat: data/raw/maat/{scenario}_{decade}.tif               # decadal mean annual air temperature (deg C)
+
+soil_defaults:           # used where SSURGO has no data
+  rho_dry: 1.4           # g/cm3
+  theta_v: 0.3
+  ks: 30.0               # m/yr
+
+scenarios: [rcp45, rcp60, rcp85]
+decades: [2010_2019, 2020_2029, 2030_2039, 2040_2049]
+baseline: rcp45_2010_2019
+validation:
+  n_absence: 3000
+  seed: 42

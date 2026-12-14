@@ -1,1 +1,45 @@
-# permafrost-slope-stability
+# Permafrost-controlled slope stability in the Alaska Range
+
+A reproducible Python rebuild of my BSc Geography dissertation (University of Southampton, 2026):
+*Modelling climate-driven changes in permafrost-controlled slope stability using a
+thermo-hydro-mechanical framework.*
+
+**Walkthrough:** <https://qc5h12.github.io/permafrost-slope-stability/>
+
+The model couples an infinite-slope limit-equilibrium model (critical friction angle
+for a thawed, partly saturated slope) with a permafrost probability model driven by
+mean annual air temperature and surficial geology (Jorgenson et al., 2008), giving a
+thaw-weighted instability index `I = (1 - P_f) * phi_crit`. That index is then run
+through RCP4.5, 6.0 and 8.5 decadal climate projections to 2049 and validated against the
+Alaska landslide inventory.
+
+## Layout
+
+```
+src/pss/
+  terrain.py      DEM windowing, Horn slope, priority-flood fill, D8 upslope area
+  soils.py        SSURGO via Soil Data Access; depth/component weighting; texture Ksat fallback
+  model.py        saturated depth, critical friction angle, FS, instability index, classes
+  permafrost.py   Jorgenson et al. (2008) MAAT thresholds by deposit type
+  validation.py   presence/absence sampling, logistic regression ROC/AUC
+  pipeline.py     runs every stage from config.yaml
+tests/            unit tests for each equation
+walkthrough/      Quarto source for the web page (rendered into docs/)
+data/README.md    where each input dataset comes from
+```
+
+## Run it
+
+```bash
+conda env create -f environment.yml && conda activate pss
+pytest
+python -m pss.pipeline          # stages run as far as the inputs in data/raw allow
+quarto render                   # rebuilds docs/
+```
+
+## Equation forms
+
+`model.form` in `config.yaml` switches between `corrected` (Montgomery & Dietrich, 1994,
+saturation capped at the surface) and `dissertation` (equations 13 and 15 as submitted),
+so the published figures can be reproduced and compared. The walkthrough explains the
+difference.

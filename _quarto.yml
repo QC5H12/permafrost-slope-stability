@@ -1,0 +1,28 @@
+project:
+  type: website
+  output-dir: docs
+  render: [walkthrough/index.qmd]
+
+website:
+  title: "Permafrost & slope stability"
+  site-url: https://qc5h12.github.io/permafrost-slope-stability/
+  repo-url: https://github.com/qc5h12/permafrost-slope-stability
+  navbar:
+    left:
+      - text: "← Quinn Leslie"
+        href: https://qc5h12.github.io/
+    right:
+      - icon: github
+        href: https://github.com/qc5h12/permafrost-slope-stability
+
+format:
+  html:
+    theme: cosmo
+    toc: true
+    code-fold: true
+    code-summary: "Show code"
+    html-math-method: katex
+    fig-dpi: 150
+
+execute:
+  freeze: auto
