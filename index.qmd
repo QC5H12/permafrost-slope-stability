@@ -62,6 +62,38 @@ $$
 Running $I$ through decadal climate projections (RCP4.5, 6.0 and 8.5, to 2049) shows where
 warming turns stable ground into unstable ground.
 
+## Results from the dissertation
+
+These are the published results from the original ArcGIS Pro and R analysis. They cover the
+whole study area (about 30,000 km²) on the 5 m IFSAR DTM and use the equations as submitted.
+The rebuilt pipeline will reproduce them with `model.form: dissertation`, then show how they
+change with the corrected equations.
+
+::: {.columns}
+::: {.column width="48%"}
+**Stability classes, thawed vs thermally weighted (2010–2019)**
+
+| Class ($\varphi_{crit}$) | Thawed | Weighted |
+|---|--:|--:|
+| Unconditionally unstable (<0°) | 17.60% | 16.88% |
+| Very stable (0–5°) | 63.82% | 71.97% |
+| Stable (5–20°) | 9.85% | 8.25% |
+| Conditionally stable (20–35°) | 4.92% | 2.06% |
+| Likely unstable (35–45°) | 2.23% | 0.53% |
+| Very unstable (>45°) | 1.59% | 0.31% |
+:::
+::: {.column width="4%"}
+:::
+::: {.column width="48%"}
+**Headline numbers**
+
+* Frozen ground cuts the *likely unstable* area from **2.23% to 0.53%**.
+* Under RCP8.5, the area with ≥40% permafrost probability falls by **over 80%** by 2040–49, and the area with no permafrost grows by about 16,000 km².
+* Unstable terrain ($I$ > 20°) grows by about **3.5%, 4% and 4.5%** of the area under RCP4.5, 6.0 and 8.5 respectively by 2049.
+* Validation against about 3,000 mapped shallow landslides and 3,000 random absences gives a mean $\varphi_{crit}$ about 10° higher at landslides and an **ROC AUC of 0.61**.
+:::
+:::
+
 ## Pipeline
 
 | Stage | What it does | Module |

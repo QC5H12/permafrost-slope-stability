@@ -9,8 +9,10 @@ website:
   repo-url: https://github.com/qc5h12/permafrost-slope-stability
   navbar:
     left:
-      - text: "← Quinn Leslie"
+      - text: "Quinn Leslie"
         href: ../../
+      - text: "Projects"
+        href: ../
     right:
       - icon: github
         href: https://github.com/qc5h12/permafrost-slope-stability

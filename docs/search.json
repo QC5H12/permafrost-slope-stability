@@ -14,6 +14,13 @@
     "text": "The idea in one equation\nRegional landslide susceptibility maps usually treat a slope’s strength as fixed. In permafrost terrain that isn’t true: ice binds the soil, and when it thaws the slope loses that strength. The model couples two halves:\n\na mechanical–hydrological half, an infinite-slope limit-equilibrium model that gives the friction angle a thawed slope would need to stay standing, \\varphi_{crit}, and\na thermal half, which gives the probability that each cell is still frozen, P_f, from mean annual air temperature and the type of surficial deposit (Jorgenson et al., 2008).\n\nThey combine into a thaw-weighted instability index:\n\nI = (1 - P_f)\\,\\varphi_{crit}\n\nRunning I through decadal climate projections (RCP4.5, 6.0 and 8.5, to 2049) shows where warming turns stable ground into unstable ground."
   },
   {
+    "objectID": "index.html#results-from-the-dissertation",
+    "href": "index.html#results-from-the-dissertation",
+    "title": "Modelling permafrost-controlled slope stability in the Alaska Range",
+    "section": "Results from the dissertation",
+    "text": "Results from the dissertation\nThese are the published results from the original ArcGIS Pro and R analysis. They cover the whole study area (about 30,000 km²) on the 5 m IFSAR DTM and use the equations as submitted. The rebuilt pipeline will reproduce them with model.form: dissertation, then show how they change with the corrected equations.\n\n\nStability classes, thawed vs thermally weighted (2010–2019)\n\n\n\nClass (\\varphi_{crit})\nThawed\nWeighted\n\n\n\n\nUnconditionally unstable (&lt;0°)\n17.60%\n16.88%\n\n\nVery stable (0–5°)\n63.82%\n71.97%\n\n\nStable (5–20°)\n9.85%\n8.25%\n\n\nConditionally stable (20–35°)\n4.92%\n2.06%\n\n\nLikely unstable (35–45°)\n2.23%\n0.53%\n\n\nVery unstable (&gt;45°)\n1.59%\n0.31%\n\n\n\n\n\n\nHeadline numbers\n\nFrozen ground cuts the likely unstable area from 2.23% to 0.53%.\nUnder RCP8.5, the area with ≥40% permafrost probability falls by over 80% by 2040–49, and the area with no permafrost grows by about 16,000 km².\nUnstable terrain (I &gt; 20°) grows by about 3.5%, 4% and 4.5% of the area under RCP4.5, 6.0 and 8.5 respectively by 2049.\nValidation against about 3,000 mapped shallow landslides and 3,000 random absences gives a mean \\varphi_{crit} about 10° higher at landslides and an ROC AUC of 0.61."
+  },
+  {
     "objectID": "index.html#pipeline",
     "href": "index.html#pipeline",
     "title": "Modelling permafrost-controlled slope stability in the Alaska Range",

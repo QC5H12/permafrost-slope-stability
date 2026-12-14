@@ -167,7 +167,11 @@ window.Quarto = {
             <ul class="navbar-nav navbar-nav-scroll me-auto">
   <li class="nav-item">
     <a class="nav-link" href="./../../"> 
-<span class="menu-text">← Quinn Leslie</span></a>
+<span class="menu-text">Quinn Leslie</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="./../"> 
+<span class="menu-text">Projects</span></a>
   </li>  
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
@@ -193,6 +197,7 @@ window.Quarto = {
    
   <ul>
   <li><a href="#the-idea-in-one-equation" id="toc-the-idea-in-one-equation" class="nav-link active" data-scroll-target="#the-idea-in-one-equation">The idea in one equation</a></li>
+  <li><a href="#results-from-the-dissertation" id="toc-results-from-the-dissertation" class="nav-link" data-scroll-target="#results-from-the-dissertation">Results from the dissertation</a></li>
   <li><a href="#pipeline" id="toc-pipeline" class="nav-link" data-scroll-target="#pipeline">Pipeline</a></li>
   <li><a href="#stage-1-terrain" id="toc-stage-1-terrain" class="nav-link" data-scroll-target="#stage-1-terrain">Stage 1: terrain</a></li>
   <li><a href="#stage-4-the-mechanics-and-a-correction" id="toc-stage-4-the-mechanics-and-a-correction" class="nav-link" data-scroll-target="#stage-4-the-mechanics-and-a-correction">Stage 4: the mechanics, and a correction</a></li>
@@ -258,6 +263,66 @@ Status
 I = (1 - P_f)\,\varphi_{crit}
 </span></p>
 <p>Running <span class="math inline">I</span> through decadal climate projections (RCP4.5, 6.0 and 8.5, to 2049) shows where warming turns stable ground into unstable ground.</p>
+</section>
+<section id="results-from-the-dissertation" class="level2">
+<h2 class="anchored" data-anchor-id="results-from-the-dissertation">Results from the dissertation</h2>
+<p>These are the published results from the original ArcGIS Pro and R analysis. They cover the whole study area (about 30,000 km²) on the 5 m IFSAR DTM and use the equations as submitted. The rebuilt pipeline will reproduce them with <code>model.form: dissertation</code>, then show how they change with the corrected equations.</p>
+<div class="columns">
+<div class="column" style="width:48%;">
+<p><strong>Stability classes, thawed vs thermally weighted (2010–2019)</strong></p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Class (<span class="math inline">\varphi_{crit}</span>)</th>
+<th style="text-align: right;">Thawed</th>
+<th style="text-align: right;">Weighted</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Unconditionally unstable (&lt;0°)</td>
+<td style="text-align: right;">17.60%</td>
+<td style="text-align: right;">16.88%</td>
+</tr>
+<tr class="even">
+<td>Very stable (0–5°)</td>
+<td style="text-align: right;">63.82%</td>
+<td style="text-align: right;">71.97%</td>
+</tr>
+<tr class="odd">
+<td>Stable (5–20°)</td>
+<td style="text-align: right;">9.85%</td>
+<td style="text-align: right;">8.25%</td>
+</tr>
+<tr class="even">
+<td>Conditionally stable (20–35°)</td>
+<td style="text-align: right;">4.92%</td>
+<td style="text-align: right;">2.06%</td>
+</tr>
+<tr class="odd">
+<td>Likely unstable (35–45°)</td>
+<td style="text-align: right;">2.23%</td>
+<td style="text-align: right;">0.53%</td>
+</tr>
+<tr class="even">
+<td>Very unstable (&gt;45°)</td>
+<td style="text-align: right;">1.59%</td>
+<td style="text-align: right;">0.31%</td>
+</tr>
+</tbody>
+</table>
+</div><div class="column" style="width:4%;">
+
+</div><div class="column" style="width:48%;">
+<p><strong>Headline numbers</strong></p>
+<ul>
+<li>Frozen ground cuts the <em>likely unstable</em> area from <strong>2.23% to 0.53%</strong>.</li>
+<li>Under RCP8.5, the area with ≥40% permafrost probability falls by <strong>over 80%</strong> by 2040–49, and the area with no permafrost grows by about 16,000 km².</li>
+<li>Unstable terrain (<span class="math inline">I</span> &gt; 20°) grows by about <strong>3.5%, 4% and 4.5%</strong> of the area under RCP4.5, 6.0 and 8.5 respectively by 2049.</li>
+<li>Validation against about 3,000 mapped shallow landslides and 3,000 random absences gives a mean <span class="math inline">\varphi_{crit}</span> about 10° higher at landslides and an <strong>ROC AUC of 0.61</strong>.</li>
+</ul>
+</div>
+</div>
 </section>
 <section id="pipeline" class="level2">
 <h2 class="anchored" data-anchor-id="pipeline">Pipeline</h2>
@@ -347,7 +412,7 @@ Figure&nbsp;1: Demo tile: slope angle (left) and D8 upslope contributing area (r
 </div>
 </div>
 </div>
-<div id="6a54e210" class="cell" data-execution_count="3">
+<div id="38760551" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
 <p>The tile has 1.1 million cells, elevations from 736 to 2146 m, a median slope of 21° and 7% of cells steeper than 35°.</p>
 </div>
@@ -416,7 +481,7 @@ Figure&nbsp;2: Saturated fraction z_w/z against upslope area for each form, on t
 </div>
 </div>
 </div>
-<div id="2fd7019f" class="cell" data-execution_count="5">
+<div id="20c2d461" class="cell" data-execution_count="5">
 <div class="cell-output cell-output-display cell-output-markdown" data-execution_count="5">
 <p>On this tile the submitted form puts the water table above the ground surface in <strong>23%</strong> of cells and gives negative <span class="math inline">\varphi_{crit}</span> in <strong>13%</strong>. The corrected form gives <strong>0%</strong> negative, and saturation rises with upslope area as it physically should.</p>
 </div>
