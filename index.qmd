@@ -6,13 +6,19 @@ author: Quinn Leslie
 
 ```{python}
 #| echo: false
-import sys, pathlib
-ROOT = pathlib.Path.cwd().parent if pathlib.Path.cwd().name == "walkthrough" else pathlib.Path.cwd()
+import sys, json, pathlib
+ROOT = pathlib.Path.cwd()
 sys.path.insert(0, str(ROOT / "src"))
 import numpy as np
+import pandas as pd
+import rasterio
+from rasterio.enums import Resampling
 import matplotlib.pyplot as plt
 import matplotlib as mpl
-from pss import grids, model, permafrost
+from matplotlib.colors import ListedColormap, BoundaryNorm
+from matplotlib.patches import Patch
+from IPython.display import Markdown
+from pss import permafrost
 
 mpl.rcParams.update({
     "axes.spines.top": False, "axes.spines.right": False,
@@ -21,12 +27,44 @@ mpl.rcParams.update({
     "axes.grid": True, "grid.color": "#e6e6e6", "grid.linewidth": 0.6,
     "font.size": 10, "figure.figsize": (7, 4),
 })
-BLUE, ORANGE = "#257de0", "#f47230"
-INTERIM = ROOT / "data" / "interim"
-dem, prof = grids.load(INTERIM / "dem.tif")
-slope = grids.load(INTERIM / "slope_deg.tif")[0]
-area = grids.load(INTERIM / "upslope_area.tif")[0]
-cell = prof["transform"].a
+BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
+INTERIM, RESULTS = ROOT / "data" / "interim", ROOT / "results"
+DEC = 6  # display at 360 m: every map below is a decimated read of the 60 m grids
+
+def read(name, resampling=Resampling.average):
+    with rasterio.open(INTERIM / f"{name}.tif") as src:
+        h, w = src.height // DEC, src.width // DEC
+        a = src.read(1, out_shape=(h, w), resampling=resampling).astype("float32")
+        b = src.bounds
+    return a, [b.left / 1000, b.right / 1000, b.bottom / 1000, b.top / 1000]
+
+def hillshade(z, cell, az=315, alt=45):
+    z = np.where(np.isfinite(z), z, np.nanmin(z))
+    gy, gx = np.gradient(z, cell)
+    sl = np.pi / 2 - np.arctan(np.hypot(gx, gy))
+    asp = np.arctan2(-gx, gy)
+    a, b = np.radians(az), np.radians(alt)
+    return np.sin(b) * np.sin(sl) + np.cos(b) * np.cos(sl) * np.cos(a - asp)
+
+dem, EXT = read("dem")
+HS = hillshade(dem, 60.0 * DEC)
+summary = json.loads((RESULTS / "summary.json").read_text())
+val = summary["validation"]
+scen = pd.read_csv(RESULTS / "scenario_summary.csv")
+thawed = pd.read_csv(RESULTS / "classes_thawed.csv")
+weighted = pd.read_csv(RESULTS / "classes_weighted_baseline.csv")
+
+def basemap(ax):
+    ax.imshow(HS, cmap="gray", extent=EXT, vmin=-0.3, vmax=1.1)
+    ax.grid(False)
+    ax.set_xticks([]); ax.set_yticks([])
+    for s in ax.spines.values():
+        s.set_visible(False)
+
+def scalebar(ax, km=100):
+    x0, y0 = EXT[0] + 20, EXT[2] + 20
+    ax.plot([x0, x0 + km], [y0, y0], color="#191919", lw=3, solid_capstyle="butt")
+    ax.text(x0 + km / 2, y0 + 8, f"{km} km", ha="center", va="bottom", fontsize=8, color="#191919")
 ```
 
 My dissertation asked a simple question with an awkward answer: **as permafrost
@@ -37,9 +75,9 @@ validation statistics.
 
 ::: {.callout-note}
 ## Status
-This rebuild is in progress. The terrain stage below runs on real USGS elevation data.
-The soil, hydrology, climate and validation stages are coded and tested, and their
-results will appear here once the input datasets are wired in.
+The full pipeline now runs end to end from public data: every map, table and curve in the
+"Open-data rerun" section below comes from `python -m pss.fetch` followed by
+`python -m pss.pipeline`, with no hand-made layers.
 :::
 
 ## The idea in one equation
@@ -64,9 +102,10 @@ warming turns stable ground into unstable ground.
 
 ## Results from the dissertation
 
-These are the published results from the original ArcGIS Pro and R analysis. They cover the
-whole study area (about 30,000 km²) on the 5 m IFSAR DTM. The rebuilt pipeline will add
-full-scale results from open data as the remaining inputs are connected.
+These are the published results from the original ArcGIS Pro and R analysis, on the 5 m
+IFSAR DTM over a study area of about 30,000 km². The open-data rerun further down uses
+different inputs and a wider extent, so it is a companion to these numbers rather than a
+replacement.
 
 ::: {.columns}
 ::: {.column width="48%"}
@@ -97,54 +136,15 @@ full-scale results from open data as the remaining inputs are connected.
 
 | Stage | What it does | Module |
 |---|---|---|
-| 1. Terrain | Reads a DEM window, reprojects to Alaska Albers, computes slope (Horn 3×3) and D8 upslope area | `pss.terrain` |
-| 2. Soils | Queries SSURGO via Soil Data Access, then depth- and component-weights bulk density, water content and Ksat (estimated from texture class where Ksat is missing) | `pss.soils` |
-| 3. Hydrology | Active-layer thickness (ESA Permafrost_cci) as failure depth; annual recharge (USGS National Hydrologic Model) | `pss.pipeline` |
+| 0. Fetch | Downloads every public input into `data/raw/` | `pss.fetch` |
+| 1. Terrain | Mosaics USGS 3DEP tiles onto a 60 m Alaska Albers grid; Horn slope; priority-flood fill and D8 upslope area | `pss.terrain` |
+| 2. Soils | SSURGO via Soil Data Access: depth- and component-weighted bulk density, water content and Ksat (from texture class where Ksat is missing), plus parent material for the deposit type | `pss.soils`, `pss.deposits` |
+| 3. Hydrology | ESA Permafrost_cci active-layer thickness as failure depth; recharge from SNAP precipitation | `pss.pipeline` |
 | 4. Mechanics | Saturated depth $z_w$ and critical friction angle $\varphi_{crit}$ | `pss.model` |
-| 5. Thermal | Permafrost probability from MAAT and deposit-specific thresholds; $I$ for each scenario and decade | `pss.permafrost` |
+| 5. Thermal | Permafrost probability from SNAP decadal MAAT and deposit-specific thresholds; $I$ for each scenario and decade | `pss.permafrost` |
 | 6. Validation | $\varphi_{crit}$ at mapped shallow landslides vs random absences; logistic regression ROC/AUC | `pss.validation` |
 
-## Stage 1: terrain
-
-The demo tile is a 10 × 11 km patch of the Alaska Range beside the Richardson Highway,
-the road corridor and Trans-Alaska Pipeline route that motivated the study. It uses
-the USGS 3DEP 1/3 arc-second DEM, which in Alaska is derived from the same IFSAR
-survey as the 5 m DTM used in the dissertation. The pipeline streams only the
-window it needs from the cloud-optimised GeoTIFF.
-
-```{python}
-#| label: fig-terrain
-#| fig-cap: "Demo tile: slope angle (left) and D8 upslope contributing area (right), 10 m grid."
-def hillshade(z, az=315, alt=45):
-    gy, gx = np.gradient(z, cell)
-    sl = np.pi / 2 - np.arctan(np.hypot(gx, gy))
-    asp = np.arctan2(-gx, gy)
-    a, b = np.radians(az), np.radians(alt)
-    return np.sin(b) * np.sin(sl) + np.cos(b) * np.cos(sl) * np.cos(a - asp)
-
-hs = hillshade(dem)
-ext = [0, dem.shape[1] * cell / 1000, 0, dem.shape[0] * cell / 1000]
-fig, axes = plt.subplots(1, 2, figsize=(9, 4.2), constrained_layout=True)
-for ax in axes:
-    ax.imshow(hs, cmap="gray", extent=ext, vmin=-0.2, vmax=1)
-    ax.grid(False); ax.set_xlabel("km"); 
-axes[0].set_ylabel("km")
-im = axes[0].imshow(slope, cmap="Blues", alpha=0.75, extent=ext, vmin=0, vmax=60)
-fig.colorbar(im, ax=axes[0], shrink=0.8, label="Slope (°)")
-im = axes[1].imshow(np.log10(area), cmap="Blues", alpha=0.8, extent=ext, vmin=2, vmax=6)
-fig.colorbar(im, ax=axes[1], shrink=0.8, label="log₁₀ upslope area (m²)")
-axes[0].set_title("Slope", loc="left"); axes[1].set_title("Flow accumulation", loc="left");
-```
-
-```{python}
-#| echo: false
-from IPython.display import Markdown
-Markdown(f"The tile has {np.isfinite(dem).sum()/1e6:.1f} million cells, elevations from "
-         f"{np.nanmin(dem):.0f} to {np.nanmax(dem):.0f} m, a median slope of "
-         f"{np.nanmedian(slope):.0f}° and {100*np.nanmean(slope>35):.0f}% of cells steeper than 35°.")
-```
-
-## Stage 4: the mechanics
+## The mechanics
 
 For a cohesionless thawed soil of unit weight $\gamma$ and depth $z$, with water flowing
 parallel to the slope at depth $z_w$, the factor of safety is
@@ -167,43 +167,13 @@ $$
 \frac{z_w}{z} = \min\!\left(1,\ \frac{q\,a}{k_s\, z\, b \sin\beta}\right).
 $$
 
-Capping saturation at the ground surface keeps $\gamma z - \gamma_w z_w$ positive (soil is
-denser than water), so $\varphi_{crit}$ rises smoothly from the slope angle on dry ridges
-towards about twice the slope angle in saturated hollows.
+In mineral soils, which are denser than water, $\varphi_{crit}$ rises smoothly from the slope
+angle on dry ridges towards about twice the slope angle in saturated hollows. In light
+organic soils (wet bulk density below 1 g/cm³) a saturated column weighs less than the
+water pressure acting on it, so the equation returns a negative angle: no amount of
+friction holds it. Those cells make up the *unconditionally unstable* class.
 
-As a preview, the figure below runs the mechanics on the demo tile with soil and recharge held
-at **illustrative constants** ($z$ = 1 m, $k_s$ = 30 m/yr, $q$ = 0.3 m/yr, $\gamma$ = 16.7 kN/m³).
-These are not the calibrated inputs, which come from SSURGO, Permafrost_cci and the National
-Hydrologic Model in the full run.
-
-```{python}
-#| label: fig-phi
-#| fig-cap: "Preview of the thawed critical friction angle on the demo tile, with illustrative constant soil and recharge."
-z, ks, q, gamma = 1.0, 30.0, 0.3, model.unit_weight(model.wet_bulk_density(1.4, 0.3))
-beta = np.radians(slope)
-zw = model.saturated_depth(z, ks, q, area, cell, beta)
-phi = model.critical_friction_angle(gamma, z, zw, beta)
-
-fig, axes = plt.subplots(1, 2, figsize=(9, 4.2), constrained_layout=True,
-                         gridspec_kw={"width_ratios": [1.1, 1]})
-axes[0].imshow(hs, cmap="gray", extent=ext, vmin=-0.2, vmax=1)
-im = axes[0].imshow(phi, cmap="Blues", alpha=0.8, extent=ext, vmin=0, vmax=60)
-axes[0].grid(False); axes[0].set(xlabel="km", ylabel="km")
-fig.colorbar(im, ax=axes[0], shrink=0.8, label="φ_crit (°)")
-axes[0].set_title("Critical friction angle", loc="left")
-ok = np.isfinite(phi)
-axes[1].hist(phi[ok], bins=np.arange(0, 91, 2.5), color=BLUE, edgecolor="white", linewidth=0.5)
-for edge in (20, 35, 45):
-    axes[1].axvline(edge, color="#666666", lw=0.8, ls="--")
-axes[1].set(xlabel="φ_crit (°)", ylabel="Cells")
-axes[1].set_title("Distribution, with class boundaries", loc="left");
-```
-
-Under these placeholder inputs most cells are saturated, so the absolute values are not
-meaningful yet. The map shows the pattern the model produces: required strength
-concentrates on steep valley walls and in convergent hollows where water collects.
-
-## Stage 5: the thermal control
+## The thermal control
 
 Each surficial deposit type freezes differently. Jorgenson et al. (2008) give the mean
 annual air temperature at which permafrost probability reaches 90%, 80%, …, 0% for each
@@ -215,24 +185,186 @@ of MAAT translates directly into a lower $P_f$.
 #| fig-cap: "Permafrost probability against MAAT for three contrasting deposit types (Jorgenson et al., 2008)."
 t = np.linspace(-8, 3, 300)
 fig, ax = plt.subplots(constrained_layout=True)
-for name, col in [("Bedrock", BLUE), ("Eolian: loess", ORANGE), ("Fluvial: active-inactive", "#00b894")]:
+for name, col in [("Bedrock", BLUE), ("Eolian: loess", ORANGE), ("Fluvial: active-inactive", AQUA)]:
     ax.plot(t, 100 * permafrost.probability(t, name), color=col, lw=2)
     ax.annotate(name, (t[120], 100 * permafrost.probability(t[120], name)), xytext=(8, 6),
                 textcoords="offset points", color="#191919", fontsize=9)
 ax.set(xlabel="Mean annual air temperature (°C)", ylabel="Permafrost probability (%)", ylim=(-2, 95));
 ```
 
-## Stages 2, 3, 5 and 6: coming next
+## Open-data rerun
 
-These stages are implemented in the repository and unit-tested. Their maps, scenario
-tables and validation curves will be added once the full inputs are connected:
+```{python}
+#| echo: false
+Markdown(f"The whole model was rerun from public data over the map frame of the original "
+         f"ArcGIS project: {summary['area_km2']:,.0f} km² of the central Alaska Range and its "
+         f"forelands, {summary['cells']/1e6:.0f} million cells at 60 m. Glaciers and open water "
+         f"are masked out. Because the extent, resolution and several inputs differ from the "
+         f"original study, compare the percentages here with the table above rather than the areas.")
+```
 
-* SSURGO soil properties (Soil Data Access),
-* ESA Permafrost_cci active-layer thickness v5,
-* USGS National Hydrologic Model recharge, aggregated to HUC12,
-* the Geologic Map of Alaska crosswalked to Jorgenson deposit types,
-* decadal MAAT projections for RCP4.5, 6.0 and 8.5, and
-* the Alaska landslide inventory (Nicolazzo & Larsen, 2025) for validation.
+### Inputs
+
+| Input | Source used here |
+|---|---|
+| Elevation | USGS 3DEP 2 arc-second DEM, resampled to 60 m |
+| Soil properties | SSURGO (Soil Data Access), Ksat from texture class where missing |
+| Deposit type | SSURGO parent material of the deepest mineral horizon, crosswalked to the Jorgenson classes; where no soil survey exists, a terrain rule (steep slopes colluvial, large flat valley floors fluvial, otherwise glacial) |
+| Failure depth $z$ | ESA Permafrost_cci active-layer thickness, mean of 2010–2019 (1 m where there is no estimate, minimum 0.3 m) |
+| Recharge $q$ | 25% of SNAP mean annual precipitation for 2010–2019 |
+| MAAT | SNAP 771 m CMIP5 five-model average, RCP4.5, 6.0 and 8.5, by decade to 2049 |
+| Glacier and water mask | USGS Geologic Map of Alaska (SIM 3340) |
+| Landslides | Alaska DGGS landslide inventory: slides, thaw slumps and flows, excluding bedrock and deep-seated failures |
+
+The recharge stand-in is the biggest simplification: the USGS National Hydrologic Model
+recharge files used in the original study need a sign-in to download, so this run uses a
+fixed fraction of precipitation instead.
+
+### Thawed and thermally weighted stability
+
+```{python}
+#| label: fig-classes
+#| fig-cap: "Stability classes for the fully thawed critical friction angle (left) and the thaw-weighted index $I$ for 2010–2019 under RCP4.5 (right). Where only the hillshade shows, the ground is glacier, water or has no data."
+phi, _ = read("phi_crit", Resampling.nearest)
+inst, _ = read("instability_rcp45_2010_2019", Resampling.nearest)
+edges = [-1e9, 0, 5, 20, 35, 45, 1e9]
+names = ["Unconditionally unstable (<0°)", "Very stable (0–5°)", "Stable (5–20°)",
+         "Conditionally stable (20–35°)", "Likely unstable (35–45°)", "Very unstable (>45°)"]
+colours = ["#8a1c1d", "#1c5cb0", "#8fbdf0", "#e3e3e3", "#f39a9a", "#dc3c3d"]
+cmap, norm = ListedColormap(colours), BoundaryNorm(edges, 6)
+fig, axes = plt.subplots(1, 2, figsize=(10, 4.9), constrained_layout=True)
+for ax, arr, title in [(axes[0], phi, "Thawed φ_crit"), (axes[1], inst, "Weighted I, 2010–2019")]:
+    basemap(ax)
+    ax.imshow(np.ma.masked_invalid(arr), cmap=cmap, norm=norm, extent=EXT, alpha=0.8,
+              interpolation="nearest")
+    ax.set_title(title, loc="left")
+scalebar(axes[0])
+order = [1, 2, 3, 4, 5, 0]
+fig.legend([Patch(facecolor=colours[i]) for i in order], [names[i] for i in order],
+           loc="outside lower center", ncol=3, frameon=False, fontsize=9);
+```
+
+```{python}
+#| echo: false
+rows = "\n".join(f"| {c} | {t:.1f}% | {w:.1f}% |" for c, t, w in
+                 zip(thawed["class"], thawed["pct"], weighted["pct"]))
+hi_t = thawed["pct"].iloc[4:].sum(); hi_w = weighted["pct"].iloc[4:].sum()
+Markdown("| Class | Thawed | Weighted (2010–19) |\n|---|--:|--:|\n" + rows +
+         f"\n\nMost of the region is stable once thawed, with steep valley walls and wet hollows "
+         f"carrying the highest required friction angles (mean {summary['phi_mean']:.1f}°, median "
+         f"{summary['phi_median']:.1f}°). Frozen ground matters: weighting by permafrost probability "
+         f"cuts the share of likely and very unstable terrain from **{hi_t:.1f}% to {hi_w:.1f}%**.")
+```
+
+### Permafrost loss to 2049
+
+```{python}
+#| label: fig-pf
+#| fig-cap: "Permafrost probability under RCP8.5, 2010–2019 (left) and 2040–2049 (right)."
+fig, axes = plt.subplots(1, 2, figsize=(10, 4.6), constrained_layout=True)
+for ax, dec in zip(axes, ["2010_2019", "2040_2049"]):
+    pf, _ = read(f"pf_rcp85_{dec}")
+    basemap(ax)
+    im = ax.imshow(np.ma.masked_invalid(100 * pf), cmap="Blues", vmin=0, vmax=90, extent=EXT,
+                   alpha=0.85, interpolation="nearest")
+    ax.set_title(dec.replace("_", "–"), loc="left")
+scalebar(axes[0])
+fig.colorbar(im, ax=axes, shrink=0.75, label="Permafrost probability (%)");
+```
+
+```{python}
+#| echo: false
+r85 = scen[scen.scenario == "rcp85"].set_index("decade")
+r45 = scen[scen.scenario == "rcp45"].set_index("decade")
+a0, a1 = r85.loc["2010_2019", "km2_pf_ge40"], r85.loc["2040_2049", "km2_pf_ge40"]
+z0, z1 = r85.loc["2010_2019", "km2_pf_zero"], r85.loc["2040_2049", "km2_pf_zero"]
+Markdown(f"Under RCP8.5 the area with at least 40% permafrost probability shrinks from "
+         f"{a0:,.0f} km² to {a1:,.0f} km² by the 2040s, a fall of **{100*(1-a1/a0):.0f}%**, and the "
+         f"area with no permafrost at all grows by about {(z1-z0)/1000:,.0f},000 km². RCP4.5 is "
+         f"barely gentler by mid-century ({100*(1-r45.loc['2040_2049','km2_pf_ge40']/r45.loc['2010_2019','km2_pf_ge40']):.0f}% loss), "
+         f"because the scenarios only diverge strongly after 2050.")
+```
+
+### Instability under each scenario
+
+```{python}
+#| label: fig-scenarios
+#| fig-cap: "Share of the study area with thaw-weighted instability I above 20° (conditionally stable or worse), by decade."
+labels = {"rcp45": ("RCP4.5", BLUE), "rcp60": ("RCP6.0", AQUA), "rcp85": ("RCP8.5", ORANGE)}
+decs = ["2010_2019", "2020_2029", "2030_2039", "2040_2049"]
+x = np.arange(len(decs))
+fig, ax = plt.subplots(figsize=(7, 3.8), constrained_layout=True)
+ends = {}
+for key, (name, col) in labels.items():
+    d = scen[scen.scenario == key].set_index("decade").loc[decs, "pct_unstable_gt20"]
+    ax.plot(x, d.values, color=col, lw=2, marker="o", ms=6, mec="white", mew=1.5)
+    ends[key] = (name, d.values[-1])
+# spread the end labels so they never overlap
+ys = sorted(ends.items(), key=lambda kv: kv[1][1])
+pos = [v for _, (_, v) in ys]
+for i in range(1, len(pos)):
+    pos[i] = max(pos[i], pos[i - 1] + 1.1)
+for (key, (name, v)), y in zip(ys, pos):
+    ax.annotate(f"{name}  {v:.1f}%", (x[-1], v), xytext=(x[-1] + 0.12, y), textcoords="data",
+                va="center", color="#191919", fontsize=9)
+ax.set_xticks(x, [d.replace("_", "–") for d in decs])
+ax.set_xlim(-0.2, 3.9)
+ax.set_ylabel("Area with I > 20° (%)")
+ax.set_ylim(0, 25);
+```
+
+```{python}
+#| echo: false
+g = {k: scen[scen.scenario == k].set_index("decade") for k in labels}
+rise = {k: g[k].loc["2040_2049", "pct_unstable_gt20"] - g[k].loc["2010_2019", "pct_unstable_gt20"] for k in g}
+Markdown(f"By 2040–2049 between {min(g[k].loc['2040_2049','pct_unstable_gt20'] for k in g):.0f}% and "
+         f"{max(g[k].loc['2040_2049','pct_unstable_gt20'] for k in g):.0f}% of the region sits above 20° under every "
+         f"scenario, up {rise['rcp45']:.1f}, {rise['rcp60']:.1f} and {rise['rcp85']:.1f} percentage points under "
+         f"RCP4.5, 6.0 and 8.5 from their 2010s baselines. The scenarios start from slightly different "
+         f"baselines because each one's projected 2010s climate differs.")
+```
+
+```{python}
+#| label: fig-instability-change
+#| fig-cap: "Thaw-weighted instability I under RCP8.5 for 2040–2049, using the same classes as the stability map."
+inst85, _ = read("instability_rcp85_2040_2049", Resampling.nearest)
+fig, ax = plt.subplots(figsize=(7.5, 6.2), constrained_layout=True)
+basemap(ax)
+ax.imshow(np.ma.masked_invalid(inst85), cmap=cmap, norm=norm, extent=EXT, alpha=0.8,
+          interpolation="nearest")
+scalebar(ax)
+ax.legend([Patch(facecolor=colours[i]) for i in order], [names[i] for i in order],
+          loc="upper left", bbox_to_anchor=(1.0, 1.0), frameon=False, fontsize=9);
+```
+
+### Validation against mapped landslides
+
+```{python}
+#| label: fig-validation
+#| fig-cap: "Thawed critical friction angle at mapped shallow landslides and at the same number of random absences (left), and the ROC curve of a logistic regression on φ_crit (right)."
+v = np.load(RESULTS / "validation.npz")
+fig, axes = plt.subplots(1, 2, figsize=(10, 3.9), constrained_layout=True,
+                         gridspec_kw={"width_ratios": [1.5, 1]})
+bins = np.arange(-20, 91, 2.5)
+axes[0].hist(v["none"], bins=bins, density=True, histtype="step", lw=2, color=BLUE)
+axes[0].hist(v["slide"], bins=bins, density=True, histtype="step", lw=2, color=ORANGE)
+axes[0].set(xlabel="φ_crit (°)", ylabel="Density", xlim=(-20, 90))
+axes[0].text(4, axes[0].get_ylim()[1] * 0.92, "Random absences", color="#191919", fontsize=9)
+axes[0].text(30, axes[0].get_ylim()[1] * 0.35, "Landslides", color="#191919", fontsize=9)
+axes[1].plot([0, 1], [0, 1], color="#b3b3b3", lw=1, ls="--")
+axes[1].plot(v["fpr"], v["tpr"], color=ORANGE, lw=2)
+axes[1].set(xlabel="False positive rate", ylabel="True positive rate", xlim=(0, 1), ylim=(0, 1), aspect="equal")
+axes[1].text(0.45, 0.2, f"AUC = {val['auc']:.2f}", fontsize=10, color="#191919");
+```
+
+```{python}
+#| echo: false
+Markdown(f"The {val['n_slide']:,} mapped shallow landslides in the frame sit on ground that needs a "
+         f"markedly higher friction angle than random ground: a median of {val['median_slide']:.1f}° "
+         f"against {val['median_none']:.1f}° (means {val['mean_slide']:.1f}° and {val['mean_none']:.1f}°). "
+         f"As a single predictor, $\\varphi_{{crit}}$ separates landslides from absences with an "
+         f"**ROC AUC of {val['auc']:.2f}**.")
+```
 
 ## Reproduce it
 
@@ -241,14 +373,23 @@ git clone https://github.com/qc5h12/permafrost-slope-stability
 cd permafrost-slope-stability
 conda env create -f environment.yml && conda activate pss
 pytest                     # equation tests
-python -m pss.pipeline     # runs every stage whose inputs are present
+python -m pss.fetch        # downloads every input (about 3 GB) into data/raw/
+python -m pss.pipeline     # builds the 60 m grids and writes results/
 quarto render              # rebuilds this page into docs/
 ```
 
+Raw and intermediate data are not stored in the repository; the small result tables in
+`results/` are.
+
 ## References
 
+- Barnes, R., Lehman, C. and Mulla, D. (2014) Priority-flood: an optimal depression-filling and watershed-labeling algorithm for digital elevation models. *Computers & Geosciences*, 62, 117–127.
 - Jorgenson, T. et al. (2008) *Permafrost characteristics of Alaska*. Ninth International Conference on Permafrost.
 - Montgomery, D.R. and Dietrich, W.E. (1994) A physically based model for the topographic control on shallow landsliding. *Water Resources Research*, 30(4), 1153–1171.
 - Nicolazzo, J.A. and Larsen, M.C. (2025) *Alaska landslide inventory database*. Alaska DGGS. <https://doi.org/10.14509/31697>
 - Rawls, W.J., Brakensiek, D.L. and Saxton, K.E. (1982) Estimation of soil water properties. *Transactions of the ASAE*, 25(5), 1316–1320.
+- Scenarios Network for Alaska and Arctic Planning (SNAP). Downscaled CMIP5 projections of temperature and precipitation for Alaska, 771 m. University of Alaska Fairbanks.
+- Soil Survey Staff, Natural Resources Conservation Service. Soil Survey Geographic (SSURGO) Database, via Soil Data Access.
+- U.S. Geological Survey. 3D Elevation Program 2 arc-second DEM.
 - Westermann, S. et al. (2025) ESA Permafrost_cci active layer thickness, v5.0. NERC EDS CEDA.
+- Wilson, F.H., Hults, C.P., Mull, C.G. and Karl, S.M. (2015) *Geologic map of Alaska*. USGS Scientific Investigations Map 3340.

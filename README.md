@@ -17,8 +17,10 @@ Alaska landslide inventory.
 
 ```
 src/pss/
-  terrain.py      DEM windowing, Horn slope, priority-flood fill, D8 upslope area
+  fetch.py        downloads every public input into data/raw/
+  terrain.py      Horn slope, priority-flood fill, D8 upslope area (numba)
   soils.py        SSURGO via Soil Data Access; depth/component weighting; texture Ksat fallback
+  deposits.py     SSURGO parent material -> Jorgenson deposit types, with a terrain fallback
   model.py        saturated depth, critical friction angle, FS, instability index, classes
   permafrost.py   Jorgenson et al. (2008) MAAT thresholds by deposit type
   validation.py   presence/absence sampling, logistic regression ROC/AUC
@@ -33,7 +35,8 @@ data/README.md    where each input dataset comes from
 ```bash
 conda env create -f environment.yml && conda activate pss
 pytest
-python -m pss.pipeline          # stages run as far as the inputs in data/raw allow
+python -m pss.fetch             # downloads every input (about 3 GB) into data/raw/
+python -m pss.pipeline          # builds 60 m grids in data/interim/ and tables in results/
 quarto render                   # rebuilds docs/
 ```
 

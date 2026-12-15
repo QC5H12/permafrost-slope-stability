@@ -199,10 +199,16 @@ window.Quarto = {
   <li><a href="#the-idea-in-one-equation" id="toc-the-idea-in-one-equation" class="nav-link active" data-scroll-target="#the-idea-in-one-equation">The idea in one equation</a></li>
   <li><a href="#results-from-the-dissertation" id="toc-results-from-the-dissertation" class="nav-link" data-scroll-target="#results-from-the-dissertation">Results from the dissertation</a></li>
   <li><a href="#pipeline" id="toc-pipeline" class="nav-link" data-scroll-target="#pipeline">Pipeline</a></li>
-  <li><a href="#stage-1-terrain" id="toc-stage-1-terrain" class="nav-link" data-scroll-target="#stage-1-terrain">Stage 1: terrain</a></li>
-  <li><a href="#stage-4-the-mechanics" id="toc-stage-4-the-mechanics" class="nav-link" data-scroll-target="#stage-4-the-mechanics">Stage 4: the mechanics</a></li>
-  <li><a href="#stage-5-the-thermal-control" id="toc-stage-5-the-thermal-control" class="nav-link" data-scroll-target="#stage-5-the-thermal-control">Stage 5: the thermal control</a></li>
-  <li><a href="#stages-2-3-5-and-6-coming-next" id="toc-stages-2-3-5-and-6-coming-next" class="nav-link" data-scroll-target="#stages-2-3-5-and-6-coming-next">Stages 2, 3, 5 and 6: coming next</a></li>
+  <li><a href="#the-mechanics" id="toc-the-mechanics" class="nav-link" data-scroll-target="#the-mechanics">The mechanics</a></li>
+  <li><a href="#the-thermal-control" id="toc-the-thermal-control" class="nav-link" data-scroll-target="#the-thermal-control">The thermal control</a></li>
+  <li><a href="#open-data-rerun" id="toc-open-data-rerun" class="nav-link" data-scroll-target="#open-data-rerun">Open-data rerun</a>
+  <ul class="collapse">
+  <li><a href="#inputs" id="toc-inputs" class="nav-link" data-scroll-target="#inputs">Inputs</a></li>
+  <li><a href="#thawed-and-thermally-weighted-stability" id="toc-thawed-and-thermally-weighted-stability" class="nav-link" data-scroll-target="#thawed-and-thermally-weighted-stability">Thawed and thermally weighted stability</a></li>
+  <li><a href="#permafrost-loss-to-2049" id="toc-permafrost-loss-to-2049" class="nav-link" data-scroll-target="#permafrost-loss-to-2049">Permafrost loss to 2049</a></li>
+  <li><a href="#instability-under-each-scenario" id="toc-instability-under-each-scenario" class="nav-link" data-scroll-target="#instability-under-each-scenario">Instability under each scenario</a></li>
+  <li><a href="#validation-against-mapped-landslides" id="toc-validation-against-mapped-landslides" class="nav-link" data-scroll-target="#validation-against-mapped-landslides">Validation against mapped landslides</a></li>
+  </ul></li>
   <li><a href="#reproduce-it" id="toc-reproduce-it" class="nav-link" data-scroll-target="#reproduce-it">Reproduce it</a></li>
   <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
   </ul>
@@ -248,7 +254,7 @@ Status
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>This rebuild is in progress. The terrain stage below runs on real USGS elevation data. The soil, hydrology, climate and validation stages are coded and tested, and their results will appear here once the input datasets are wired in.</p>
+<p>The full pipeline now runs end to end from public data: every map, table and curve in the “Open-data rerun” section below comes from <code>python -m pss.fetch</code> followed by <code>python -m pss.pipeline</code>, with no hand-made layers.</p>
 </div>
 </div>
 <section id="the-idea-in-one-equation" class="level2">
@@ -266,7 +272,7 @@ I = (1 - P_f)\,\varphi_{crit}
 </section>
 <section id="results-from-the-dissertation" class="level2">
 <h2 class="anchored" data-anchor-id="results-from-the-dissertation">Results from the dissertation</h2>
-<p>These are the published results from the original ArcGIS Pro and R analysis. They cover the whole study area (about 30,000 km²) on the 5 m IFSAR DTM. The rebuilt pipeline will add full-scale results from open data as the remaining inputs are connected.</p>
+<p>These are the published results from the original ArcGIS Pro and R analysis, on the 5 m IFSAR DTM over a study area of about 30,000 km². The open-data rerun further down uses different inputs and a wider extent, so it is a companion to these numbers rather than a replacement.</p>
 <div class="columns">
 <div class="column" style="width:48%;">
 <p><strong>Stability classes, thawed vs thermally weighted (2010–2019)</strong></p>
@@ -341,31 +347,36 @@ I = (1 - P_f)\,\varphi_{crit}
 </thead>
 <tbody>
 <tr class="odd">
+<td>0. Fetch</td>
+<td>Downloads every public input into <code>data/raw/</code></td>
+<td><code>pss.fetch</code></td>
+</tr>
+<tr class="even">
 <td>1. Terrain</td>
-<td>Reads a DEM window, reprojects to Alaska Albers, computes slope (Horn 3×3) and D8 upslope area</td>
+<td>Mosaics USGS 3DEP tiles onto a 60 m Alaska Albers grid; Horn slope; priority-flood fill and D8 upslope area</td>
 <td><code>pss.terrain</code></td>
 </tr>
-<tr class="even">
-<td>2. Soils</td>
-<td>Queries SSURGO via Soil Data Access, then depth- and component-weights bulk density, water content and Ksat (estimated from texture class where Ksat is missing)</td>
-<td><code>pss.soils</code></td>
-</tr>
 <tr class="odd">
+<td>2. Soils</td>
+<td>SSURGO via Soil Data Access: depth- and component-weighted bulk density, water content and Ksat (from texture class where Ksat is missing), plus parent material for the deposit type</td>
+<td><code>pss.soils</code>, <code>pss.deposits</code></td>
+</tr>
+<tr class="even">
 <td>3. Hydrology</td>
-<td>Active-layer thickness (ESA Permafrost_cci) as failure depth; annual recharge (USGS National Hydrologic Model)</td>
+<td>ESA Permafrost_cci active-layer thickness as failure depth; recharge from SNAP precipitation</td>
 <td><code>pss.pipeline</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>4. Mechanics</td>
 <td>Saturated depth <span class="math inline">z_w</span> and critical friction angle <span class="math inline">\varphi_{crit}</span></td>
 <td><code>pss.model</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>5. Thermal</td>
-<td>Permafrost probability from MAAT and deposit-specific thresholds; <span class="math inline">I</span> for each scenario and decade</td>
+<td>Permafrost probability from SNAP decadal MAAT and deposit-specific thresholds; <span class="math inline">I</span> for each scenario and decade</td>
 <td><code>pss.permafrost</code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>6. Validation</td>
 <td><span class="math inline">\varphi_{crit}</span> at mapped shallow landslides vs random absences; logistic regression ROC/AUC</td>
 <td><code>pss.validation</code></td>
@@ -373,53 +384,8 @@ I = (1 - P_f)\,\varphi_{crit}
 </tbody>
 </table>
 </section>
-<section id="stage-1-terrain" class="level2">
-<h2 class="anchored" data-anchor-id="stage-1-terrain">Stage 1: terrain</h2>
-<p>The demo tile is a 10 × 11 km patch of the Alaska Range beside the Richardson Highway, the road corridor and Trans-Alaska Pipeline route that motivated the study. It uses the USGS 3DEP 1/3 arc-second DEM, which in Alaska is derived from the same IFSAR survey as the 5 m DTM used in the dissertation. The pipeline streams only the window it needs from the cloud-optimised GeoTIFF.</p>
-<div id="cell-fig-terrain" class="cell" data-execution_count="2">
-<details class="code-fold">
-<summary>Show code</summary>
-<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> hillshade(z, az<span class="op">=</span><span class="dv">315</span>, alt<span class="op">=</span><span class="dv">45</span>):</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    gy, gx <span class="op">=</span> np.gradient(z, cell)</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    sl <span class="op">=</span> np.pi <span class="op">/</span> <span class="dv">2</span> <span class="op">-</span> np.arctan(np.hypot(gx, gy))</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    asp <span class="op">=</span> np.arctan2(<span class="op">-</span>gx, gy)</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    a, b <span class="op">=</span> np.radians(az), np.radians(alt)</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.sin(b) <span class="op">*</span> np.sin(sl) <span class="op">+</span> np.cos(b) <span class="op">*</span> np.cos(sl) <span class="op">*</span> np.cos(a <span class="op">-</span> asp)</span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>hs <span class="op">=</span> hillshade(dem)</span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>ext <span class="op">=</span> [<span class="dv">0</span>, dem.shape[<span class="dv">1</span>] <span class="op">*</span> cell <span class="op">/</span> <span class="dv">1000</span>, <span class="dv">0</span>, dem.shape[<span class="dv">0</span>] <span class="op">*</span> cell <span class="op">/</span> <span class="dv">1000</span>]</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>fig, axes <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">9</span>, <span class="fl">4.2</span>), constrained_layout<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> ax <span class="kw">in</span> axes:</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    ax.imshow(hs, cmap<span class="op">=</span><span class="st">"gray"</span>, extent<span class="op">=</span>ext, vmin<span class="op">=-</span><span class="fl">0.2</span>, vmax<span class="op">=</span><span class="dv">1</span>)</span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    ax.grid(<span class="va">False</span>)<span class="op">;</span> ax.set_xlabel(<span class="st">"km"</span>)<span class="op">;</span> </span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">0</span>].set_ylabel(<span class="st">"km"</span>)</span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>im <span class="op">=</span> axes[<span class="dv">0</span>].imshow(slope, cmap<span class="op">=</span><span class="st">"Blues"</span>, alpha<span class="op">=</span><span class="fl">0.75</span>, extent<span class="op">=</span>ext, vmin<span class="op">=</span><span class="dv">0</span>, vmax<span class="op">=</span><span class="dv">60</span>)</span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>fig.colorbar(im, ax<span class="op">=</span>axes[<span class="dv">0</span>], shrink<span class="op">=</span><span class="fl">0.8</span>, label<span class="op">=</span><span class="st">"Slope (°)"</span>)</span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>im <span class="op">=</span> axes[<span class="dv">1</span>].imshow(np.log10(area), cmap<span class="op">=</span><span class="st">"Blues"</span>, alpha<span class="op">=</span><span class="fl">0.8</span>, extent<span class="op">=</span>ext, vmin<span class="op">=</span><span class="dv">2</span>, vmax<span class="op">=</span><span class="dv">6</span>)</span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>fig.colorbar(im, ax<span class="op">=</span>axes[<span class="dv">1</span>], shrink<span class="op">=</span><span class="fl">0.8</span>, label<span class="op">=</span><span class="st">"log₁₀ upslope area (m²)"</span>)</span>
-<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">0</span>].set_title(<span class="st">"Slope"</span>, loc<span class="op">=</span><span class="st">"left"</span>)<span class="op">;</span> axes[<span class="dv">1</span>].set_title(<span class="st">"Flow accumulation"</span>, loc<span class="op">=</span><span class="st">"left"</span>)<span class="op">;</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-</details>
-<div class="cell-output cell-output-display">
-<div id="fig-terrain" class="quarto-float quarto-figure quarto-figure-center anchored">
-<figure class="quarto-float quarto-float-fig figure">
-<div aria-describedby="fig-terrain-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="index_files/figure-html/fig-terrain-output-1.png" class="img-fluid figure-img">
-</div>
-<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-terrain-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;1: Demo tile: slope angle (left) and D8 upslope contributing area (right), 10 m grid.
-</figcaption>
-</figure>
-</div>
-</div>
-</div>
-<div id="6d48e236" class="cell" data-execution_count="3">
-<div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
-<p>The tile has 1.1 million cells, elevations from 736 to 2146 m, a median slope of 21° and 7% of cells steeper than 35°.</p>
-</div>
-</div>
-</section>
-<section id="stage-4-the-mechanics" class="level2">
-<h2 class="anchored" data-anchor-id="stage-4-the-mechanics">Stage 4: the mechanics</h2>
+<section id="the-mechanics" class="level2">
+<h2 class="anchored" data-anchor-id="the-mechanics">The mechanics</h2>
 <p>For a cohesionless thawed soil of unit weight <span class="math inline">\gamma</span> and depth <span class="math inline">z</span>, with water flowing parallel to the slope at depth <span class="math inline">z_w</span>, the factor of safety is</p>
 <p><span class="math display">
 FS = \frac{(\gamma z - \gamma_w z_w)\cos^2\beta\,\tan\varphi}{\gamma z \sin\beta\cos\beta}.
@@ -432,58 +398,21 @@ FS = \frac{(\gamma z - \gamma_w z_w)\cos^2\beta\,\tan\varphi}{\gamma z \sin\beta
 <p><span class="math display">
 \frac{z_w}{z} = \min\!\left(1,\ \frac{q\,a}{k_s\, z\, b \sin\beta}\right).
 </span></p>
-<p>Capping saturation at the ground surface keeps <span class="math inline">\gamma z - \gamma_w z_w</span> positive (soil is denser than water), so <span class="math inline">\varphi_{crit}</span> rises smoothly from the slope angle on dry ridges towards about twice the slope angle in saturated hollows.</p>
-<p>As a preview, the figure below runs the mechanics on the demo tile with soil and recharge held at <strong>illustrative constants</strong> (<span class="math inline">z</span> = 1 m, <span class="math inline">k_s</span> = 30 m/yr, <span class="math inline">q</span> = 0.3 m/yr, <span class="math inline">\gamma</span> = 16.7 kN/m³). These are not the calibrated inputs, which come from SSURGO, Permafrost_cci and the National Hydrologic Model in the full run.</p>
-<div id="cell-fig-phi" class="cell" data-execution_count="4">
-<details class="code-fold">
-<summary>Show code</summary>
-<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>z, ks, q, gamma <span class="op">=</span> <span class="fl">1.0</span>, <span class="fl">30.0</span>, <span class="fl">0.3</span>, model.unit_weight(model.wet_bulk_density(<span class="fl">1.4</span>, <span class="fl">0.3</span>))</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>beta <span class="op">=</span> np.radians(slope)</span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>zw <span class="op">=</span> model.saturated_depth(z, ks, q, area, cell, beta)</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>phi <span class="op">=</span> model.critical_friction_angle(gamma, z, zw, beta)</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>fig, axes <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">9</span>, <span class="fl">4.2</span>), constrained_layout<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>                         gridspec_kw<span class="op">=</span>{<span class="st">"width_ratios"</span>: [<span class="fl">1.1</span>, <span class="dv">1</span>]})</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">0</span>].imshow(hs, cmap<span class="op">=</span><span class="st">"gray"</span>, extent<span class="op">=</span>ext, vmin<span class="op">=-</span><span class="fl">0.2</span>, vmax<span class="op">=</span><span class="dv">1</span>)</span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>im <span class="op">=</span> axes[<span class="dv">0</span>].imshow(phi, cmap<span class="op">=</span><span class="st">"Blues"</span>, alpha<span class="op">=</span><span class="fl">0.8</span>, extent<span class="op">=</span>ext, vmin<span class="op">=</span><span class="dv">0</span>, vmax<span class="op">=</span><span class="dv">60</span>)</span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">0</span>].grid(<span class="va">False</span>)<span class="op">;</span> axes[<span class="dv">0</span>].<span class="bu">set</span>(xlabel<span class="op">=</span><span class="st">"km"</span>, ylabel<span class="op">=</span><span class="st">"km"</span>)</span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>fig.colorbar(im, ax<span class="op">=</span>axes[<span class="dv">0</span>], shrink<span class="op">=</span><span class="fl">0.8</span>, label<span class="op">=</span><span class="st">"φ_crit (°)"</span>)</span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">0</span>].set_title(<span class="st">"Critical friction angle"</span>, loc<span class="op">=</span><span class="st">"left"</span>)</span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>ok <span class="op">=</span> np.isfinite(phi)</span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">1</span>].hist(phi[ok], bins<span class="op">=</span>np.arange(<span class="dv">0</span>, <span class="dv">91</span>, <span class="fl">2.5</span>), color<span class="op">=</span>BLUE, edgecolor<span class="op">=</span><span class="st">"white"</span>, linewidth<span class="op">=</span><span class="fl">0.5</span>)</span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> edge <span class="kw">in</span> (<span class="dv">20</span>, <span class="dv">35</span>, <span class="dv">45</span>):</span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    axes[<span class="dv">1</span>].axvline(edge, color<span class="op">=</span><span class="st">"#666666"</span>, lw<span class="op">=</span><span class="fl">0.8</span>, ls<span class="op">=</span><span class="st">"--"</span>)</span>
-<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">1</span>].<span class="bu">set</span>(xlabel<span class="op">=</span><span class="st">"φ_crit (°)"</span>, ylabel<span class="op">=</span><span class="st">"Cells"</span>)</span>
-<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">1</span>].set_title(<span class="st">"Distribution, with class boundaries"</span>, loc<span class="op">=</span><span class="st">"left"</span>)<span class="op">;</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
-</details>
-<div class="cell-output cell-output-display">
-<div id="fig-phi" class="quarto-float quarto-figure quarto-figure-center anchored">
-<figure class="quarto-float quarto-float-fig figure">
-<div aria-describedby="fig-phi-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<img src="index_files/figure-html/fig-phi-output-1.png" class="img-fluid figure-img">
-</div>
-<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-phi-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;2: Preview of the thawed critical friction angle on the demo tile, with illustrative constant soil and recharge.
-</figcaption>
-</figure>
-</div>
-</div>
-</div>
-<p>Under these placeholder inputs most cells are saturated, so the absolute values are not meaningful yet. The map shows the pattern the model produces: required strength concentrates on steep valley walls and in convergent hollows where water collects.</p>
+<p>In mineral soils, which are denser than water, <span class="math inline">\varphi_{crit}</span> rises smoothly from the slope angle on dry ridges towards about twice the slope angle in saturated hollows. In light organic soils (wet bulk density below 1 g/cm³) a saturated column weighs less than the water pressure acting on it, so the equation returns a negative angle: no amount of friction holds it. Those cells make up the <em>unconditionally unstable</em> class.</p>
 </section>
-<section id="stage-5-the-thermal-control" class="level2">
-<h2 class="anchored" data-anchor-id="stage-5-the-thermal-control">Stage 5: the thermal control</h2>
+<section id="the-thermal-control" class="level2">
+<h2 class="anchored" data-anchor-id="the-thermal-control">The thermal control</h2>
 <p>Each surficial deposit type freezes differently. Jorgenson et al.&nbsp;(2008) give the mean annual air temperature at which permafrost probability reaches 90%, 80%, …, 0% for each type. The model interpolates between those thresholds cell by cell, so a warmer decade of MAAT translates directly into a lower <span class="math inline">P_f</span>.</p>
-<div id="cell-fig-thresholds" class="cell" data-execution_count="5">
+<div id="cell-fig-thresholds" class="cell" data-execution_count="2">
 <details class="code-fold">
 <summary>Show code</summary>
-<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>t <span class="op">=</span> np.linspace(<span class="op">-</span><span class="dv">8</span>, <span class="dv">3</span>, <span class="dv">300</span>)</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(constrained_layout<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name, col <span class="kw">in</span> [(<span class="st">"Bedrock"</span>, BLUE), (<span class="st">"Eolian: loess"</span>, ORANGE), (<span class="st">"Fluvial: active-inactive"</span>, <span class="st">"#00b894"</span>)]:</span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    ax.plot(t, <span class="dv">100</span> <span class="op">*</span> permafrost.probability(t, name), color<span class="op">=</span>col, lw<span class="op">=</span><span class="dv">2</span>)</span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    ax.annotate(name, (t[<span class="dv">120</span>], <span class="dv">100</span> <span class="op">*</span> permafrost.probability(t[<span class="dv">120</span>], name)), xytext<span class="op">=</span>(<span class="dv">8</span>, <span class="dv">6</span>),</span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>                textcoords<span class="op">=</span><span class="st">"offset points"</span>, color<span class="op">=</span><span class="st">"#191919"</span>, fontsize<span class="op">=</span><span class="dv">9</span>)</span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>ax.<span class="bu">set</span>(xlabel<span class="op">=</span><span class="st">"Mean annual air temperature (°C)"</span>, ylabel<span class="op">=</span><span class="st">"Permafrost probability (%)"</span>, ylim<span class="op">=</span>(<span class="op">-</span><span class="dv">2</span>, <span class="dv">95</span>))<span class="op">;</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>t <span class="op">=</span> np.linspace(<span class="op">-</span><span class="dv">8</span>, <span class="dv">3</span>, <span class="dv">300</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(constrained_layout<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> name, col <span class="kw">in</span> [(<span class="st">"Bedrock"</span>, BLUE), (<span class="st">"Eolian: loess"</span>, ORANGE), (<span class="st">"Fluvial: active-inactive"</span>, AQUA)]:</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    ax.plot(t, <span class="dv">100</span> <span class="op">*</span> permafrost.probability(t, name), color<span class="op">=</span>col, lw<span class="op">=</span><span class="dv">2</span>)</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    ax.annotate(name, (t[<span class="dv">120</span>], <span class="dv">100</span> <span class="op">*</span> permafrost.probability(t[<span class="dv">120</span>], name)), xytext<span class="op">=</span>(<span class="dv">8</span>, <span class="dv">6</span>),</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>                textcoords<span class="op">=</span><span class="st">"offset points"</span>, color<span class="op">=</span><span class="st">"#191919"</span>, fontsize<span class="op">=</span><span class="dv">9</span>)</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>ax.<span class="bu">set</span>(xlabel<span class="op">=</span><span class="st">"Mean annual air temperature (°C)"</span>, ylabel<span class="op">=</span><span class="st">"Permafrost probability (%)"</span>, ylim<span class="op">=</span>(<span class="op">-</span><span class="dv">2</span>, <span class="dv">95</span>))<span class="op">;</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </details>
 <div class="cell-output cell-output-display">
 <div id="fig-thresholds" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -492,42 +421,321 @@ Figure&nbsp;2: Preview of the thawed critical friction angle on the demo tile, w
 <img src="index_files/figure-html/fig-thresholds-output-1.png" class="img-fluid figure-img">
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-thresholds-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;3: Permafrost probability against MAAT for three contrasting deposit types (Jorgenson et al., 2008).
+Figure&nbsp;1: Permafrost probability against MAAT for three contrasting deposit types (Jorgenson et al., 2008).
 </figcaption>
 </figure>
 </div>
 </div>
 </div>
 </section>
-<section id="stages-2-3-5-and-6-coming-next" class="level2">
-<h2 class="anchored" data-anchor-id="stages-2-3-5-and-6-coming-next">Stages 2, 3, 5 and 6: coming next</h2>
-<p>These stages are implemented in the repository and unit-tested. Their maps, scenario tables and validation curves will be added once the full inputs are connected:</p>
-<ul>
-<li>SSURGO soil properties (Soil Data Access),</li>
-<li>ESA Permafrost_cci active-layer thickness v5,</li>
-<li>USGS National Hydrologic Model recharge, aggregated to HUC12,</li>
-<li>the Geologic Map of Alaska crosswalked to Jorgenson deposit types,</li>
-<li>decadal MAAT projections for RCP4.5, 6.0 and 8.5, and</li>
-<li>the Alaska landslide inventory (Nicolazzo &amp; Larsen, 2025) for validation.</li>
-</ul>
+<section id="open-data-rerun" class="level2">
+<h2 class="anchored" data-anchor-id="open-data-rerun">Open-data rerun</h2>
+<div id="4886917b" class="cell" data-execution_count="3">
+<div class="cell-output cell-output-display cell-output-markdown" data-execution_count="3">
+<p>The whole model was rerun from public data over the map frame of the original ArcGIS project: 234,133 km² of the central Alaska Range and its forelands, 65 million cells at 60 m. Glaciers and open water are masked out. Because the extent, resolution and several inputs differ from the original study, compare the percentages here with the table above rather than the areas.</p>
+</div>
+</div>
+<section id="inputs" class="level3">
+<h3 class="anchored" data-anchor-id="inputs">Inputs</h3>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Input</th>
+<th>Source used here</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Elevation</td>
+<td>USGS 3DEP 2 arc-second DEM, resampled to 60 m</td>
+</tr>
+<tr class="even">
+<td>Soil properties</td>
+<td>SSURGO (Soil Data Access), Ksat from texture class where missing</td>
+</tr>
+<tr class="odd">
+<td>Deposit type</td>
+<td>SSURGO parent material of the deepest mineral horizon, crosswalked to the Jorgenson classes; where no soil survey exists, a terrain rule (steep slopes colluvial, large flat valley floors fluvial, otherwise glacial)</td>
+</tr>
+<tr class="even">
+<td>Failure depth <span class="math inline">z</span></td>
+<td>ESA Permafrost_cci active-layer thickness, mean of 2010–2019 (1 m where there is no estimate, minimum 0.3 m)</td>
+</tr>
+<tr class="odd">
+<td>Recharge <span class="math inline">q</span></td>
+<td>25% of SNAP mean annual precipitation for 2010–2019</td>
+</tr>
+<tr class="even">
+<td>MAAT</td>
+<td>SNAP 771 m CMIP5 five-model average, RCP4.5, 6.0 and 8.5, by decade to 2049</td>
+</tr>
+<tr class="odd">
+<td>Glacier and water mask</td>
+<td>USGS Geologic Map of Alaska (SIM 3340)</td>
+</tr>
+<tr class="even">
+<td>Landslides</td>
+<td>Alaska DGGS landslide inventory: slides, thaw slumps and flows, excluding bedrock and deep-seated failures</td>
+</tr>
+</tbody>
+</table>
+<p>The recharge stand-in is the biggest simplification: the USGS National Hydrologic Model recharge files used in the original study need a sign-in to download, so this run uses a fixed fraction of precipitation instead.</p>
+</section>
+<section id="thawed-and-thermally-weighted-stability" class="level3">
+<h3 class="anchored" data-anchor-id="thawed-and-thermally-weighted-stability">Thawed and thermally weighted stability</h3>
+<div id="cell-fig-classes" class="cell" data-execution_count="4">
+<details class="code-fold">
+<summary>Show code</summary>
+<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>phi, _ <span class="op">=</span> read(<span class="st">"phi_crit"</span>, Resampling.nearest)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>inst, _ <span class="op">=</span> read(<span class="st">"instability_rcp45_2010_2019"</span>, Resampling.nearest)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>edges <span class="op">=</span> [<span class="op">-</span><span class="fl">1e9</span>, <span class="dv">0</span>, <span class="dv">5</span>, <span class="dv">20</span>, <span class="dv">35</span>, <span class="dv">45</span>, <span class="fl">1e9</span>]</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>names <span class="op">=</span> [<span class="st">"Unconditionally unstable (&lt;0°)"</span>, <span class="st">"Very stable (0–5°)"</span>, <span class="st">"Stable (5–20°)"</span>,</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>         <span class="st">"Conditionally stable (20–35°)"</span>, <span class="st">"Likely unstable (35–45°)"</span>, <span class="st">"Very unstable (&gt;45°)"</span>]</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>colours <span class="op">=</span> [<span class="st">"#8a1c1d"</span>, <span class="st">"#1c5cb0"</span>, <span class="st">"#8fbdf0"</span>, <span class="st">"#e3e3e3"</span>, <span class="st">"#f39a9a"</span>, <span class="st">"#dc3c3d"</span>]</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>cmap, norm <span class="op">=</span> ListedColormap(colours), BoundaryNorm(edges, <span class="dv">6</span>)</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>fig, axes <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="fl">4.9</span>), constrained_layout<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> ax, arr, title <span class="kw">in</span> [(axes[<span class="dv">0</span>], phi, <span class="st">"Thawed φ_crit"</span>), (axes[<span class="dv">1</span>], inst, <span class="st">"Weighted I, 2010–2019"</span>)]:</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    basemap(ax)</span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    ax.imshow(np.ma.masked_invalid(arr), cmap<span class="op">=</span>cmap, norm<span class="op">=</span>norm, extent<span class="op">=</span>EXT, alpha<span class="op">=</span><span class="fl">0.8</span>,</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>              interpolation<span class="op">=</span><span class="st">"nearest"</span>)</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    ax.set_title(title, loc<span class="op">=</span><span class="st">"left"</span>)</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>scalebar(axes[<span class="dv">0</span>])</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>order <span class="op">=</span> [<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">3</span>, <span class="dv">4</span>, <span class="dv">5</span>, <span class="dv">0</span>]</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>fig.legend([Patch(facecolor<span class="op">=</span>colours[i]) <span class="cf">for</span> i <span class="kw">in</span> order], [names[i] <span class="cf">for</span> i <span class="kw">in</span> order],</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>           loc<span class="op">=</span><span class="st">"outside lower center"</span>, ncol<span class="op">=</span><span class="dv">3</span>, frameon<span class="op">=</span><span class="va">False</span>, fontsize<span class="op">=</span><span class="dv">9</span>)<span class="op">;</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="fig-classes" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-classes-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="index_files/figure-html/fig-classes-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-classes-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: Stability classes for the fully thawed critical friction angle (left) and the thaw-weighted index <span class="math inline">I</span> for 2010–2019 under RCP4.5 (right). Where only the hillshade shows, the ground is glacier, water or has no data.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<div id="f190d885" class="cell" data-execution_count="5">
+<div class="cell-output cell-output-display cell-output-markdown" data-execution_count="5">
+<table class="caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th>Class</th>
+<th style="text-align: right;">Thawed</th>
+<th style="text-align: right;">Weighted (2010–19)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Unconditionally unstable</td>
+<td style="text-align: right;">2.1%</td>
+<td style="text-align: right;">2.1%</td>
+</tr>
+<tr class="even">
+<td>Very stable</td>
+<td style="text-align: right;">35.1%</td>
+<td style="text-align: right;">44.0%</td>
+</tr>
+<tr class="odd">
+<td>Stable</td>
+<td style="text-align: right;">39.9%</td>
+<td style="text-align: right;">41.2%</td>
+</tr>
+<tr class="even">
+<td>Conditionally stable</td>
+<td style="text-align: right;">16.0%</td>
+<td style="text-align: right;">10.4%</td>
+</tr>
+<tr class="odd">
+<td>Likely unstable</td>
+<td style="text-align: right;">3.7%</td>
+<td style="text-align: right;">1.3%</td>
+</tr>
+<tr class="even">
+<td>Very unstable</td>
+<td style="text-align: right;">3.2%</td>
+<td style="text-align: right;">1.0%</td>
+</tr>
+</tbody>
+</table>
+<p>Most of the region is stable once thawed, with steep valley walls and wet hollows carrying the highest required friction angles (mean 12.6°, median 8.4°). Frozen ground matters: weighting by permafrost probability cuts the share of likely and very unstable terrain from <strong>7.0% to 2.3%</strong>.</p>
+</div>
+</div>
+</section>
+<section id="permafrost-loss-to-2049" class="level3">
+<h3 class="anchored" data-anchor-id="permafrost-loss-to-2049">Permafrost loss to 2049</h3>
+<div id="cell-fig-pf" class="cell" data-execution_count="6">
+<details class="code-fold">
+<summary>Show code</summary>
+<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>fig, axes <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="fl">4.6</span>), constrained_layout<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> ax, dec <span class="kw">in</span> <span class="bu">zip</span>(axes, [<span class="st">"2010_2019"</span>, <span class="st">"2040_2049"</span>]):</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    pf, _ <span class="op">=</span> read(<span class="ss">f"pf_rcp85_</span><span class="sc">{</span>dec<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    basemap(ax)</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    im <span class="op">=</span> ax.imshow(np.ma.masked_invalid(<span class="dv">100</span> <span class="op">*</span> pf), cmap<span class="op">=</span><span class="st">"Blues"</span>, vmin<span class="op">=</span><span class="dv">0</span>, vmax<span class="op">=</span><span class="dv">90</span>, extent<span class="op">=</span>EXT,</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>                   alpha<span class="op">=</span><span class="fl">0.85</span>, interpolation<span class="op">=</span><span class="st">"nearest"</span>)</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    ax.set_title(dec.replace(<span class="st">"_"</span>, <span class="st">"–"</span>), loc<span class="op">=</span><span class="st">"left"</span>)</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>scalebar(axes[<span class="dv">0</span>])</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>fig.colorbar(im, ax<span class="op">=</span>axes, shrink<span class="op">=</span><span class="fl">0.75</span>, label<span class="op">=</span><span class="st">"Permafrost probability (%)"</span>)<span class="op">;</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="fig-pf" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-pf-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="index_files/figure-html/fig-pf-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-pf-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3: Permafrost probability under RCP8.5, 2010–2019 (left) and 2040–2049 (right).
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<div id="7793d89c" class="cell" data-execution_count="7">
+<div class="cell-output cell-output-display cell-output-markdown" data-execution_count="7">
+<p>Under RCP8.5 the area with at least 40% permafrost probability shrinks from 42,407 km² to 4,284 km² by the 2040s, a fall of <strong>90%</strong>, and the area with no permafrost at all grows by about 82,000 km². RCP4.5 is barely gentler by mid-century (91% loss), because the scenarios only diverge strongly after 2050.</p>
+</div>
+</div>
+</section>
+<section id="instability-under-each-scenario" class="level3">
+<h3 class="anchored" data-anchor-id="instability-under-each-scenario">Instability under each scenario</h3>
+<div id="cell-fig-scenarios" class="cell" data-execution_count="8">
+<details class="code-fold">
+<summary>Show code</summary>
+<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>labels <span class="op">=</span> {<span class="st">"rcp45"</span>: (<span class="st">"RCP4.5"</span>, BLUE), <span class="st">"rcp60"</span>: (<span class="st">"RCP6.0"</span>, AQUA), <span class="st">"rcp85"</span>: (<span class="st">"RCP8.5"</span>, ORANGE)}</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>decs <span class="op">=</span> [<span class="st">"2010_2019"</span>, <span class="st">"2020_2029"</span>, <span class="st">"2030_2039"</span>, <span class="st">"2040_2049"</span>]</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>x <span class="op">=</span> np.arange(<span class="bu">len</span>(decs))</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">7</span>, <span class="fl">3.8</span>), constrained_layout<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>ends <span class="op">=</span> {}</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> key, (name, col) <span class="kw">in</span> labels.items():</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    d <span class="op">=</span> scen[scen.scenario <span class="op">==</span> key].set_index(<span class="st">"decade"</span>).loc[decs, <span class="st">"pct_unstable_gt20"</span>]</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    ax.plot(x, d.values, color<span class="op">=</span>col, lw<span class="op">=</span><span class="dv">2</span>, marker<span class="op">=</span><span class="st">"o"</span>, ms<span class="op">=</span><span class="dv">6</span>, mec<span class="op">=</span><span class="st">"white"</span>, mew<span class="op">=</span><span class="fl">1.5</span>)</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>    ends[key] <span class="op">=</span> (name, d.values[<span class="op">-</span><span class="dv">1</span>])</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="co"># spread the end labels so they never overlap</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>ys <span class="op">=</span> <span class="bu">sorted</span>(ends.items(), key<span class="op">=</span><span class="kw">lambda</span> kv: kv[<span class="dv">1</span>][<span class="dv">1</span>])</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>pos <span class="op">=</span> [v <span class="cf">for</span> _, (_, v) <span class="kw">in</span> ys]</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> i <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="bu">len</span>(pos)):</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    pos[i] <span class="op">=</span> <span class="bu">max</span>(pos[i], pos[i <span class="op">-</span> <span class="dv">1</span>] <span class="op">+</span> <span class="fl">1.1</span>)</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (key, (name, v)), y <span class="kw">in</span> <span class="bu">zip</span>(ys, pos):</span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>    ax.annotate(<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">  </span><span class="sc">{</span>v<span class="sc">:.1f}</span><span class="ss">%"</span>, (x[<span class="op">-</span><span class="dv">1</span>], v), xytext<span class="op">=</span>(x[<span class="op">-</span><span class="dv">1</span>] <span class="op">+</span> <span class="fl">0.12</span>, y), textcoords<span class="op">=</span><span class="st">"data"</span>,</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>                va<span class="op">=</span><span class="st">"center"</span>, color<span class="op">=</span><span class="st">"#191919"</span>, fontsize<span class="op">=</span><span class="dv">9</span>)</span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>ax.set_xticks(x, [d.replace(<span class="st">"_"</span>, <span class="st">"–"</span>) <span class="cf">for</span> d <span class="kw">in</span> decs])</span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>ax.set_xlim(<span class="op">-</span><span class="fl">0.2</span>, <span class="fl">3.9</span>)</span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>ax.set_ylabel(<span class="st">"Area with I &gt; 20° (%)"</span>)</span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>ax.set_ylim(<span class="dv">0</span>, <span class="dv">25</span>)<span class="op">;</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="fig-scenarios" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-scenarios-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="index_files/figure-html/fig-scenarios-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-scenarios-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;4: Share of the study area with thaw-weighted instability I above 20° (conditionally stable or worse), by decade.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<div id="2531fd2b" class="cell" data-execution_count="9">
+<div class="cell-output cell-output-display cell-output-markdown" data-execution_count="9">
+<p>By 2040–2049 between 20% and 22% of the region sits above 20° under every scenario, up 8.5, 6.2 and 6.4 percentage points under RCP4.5, 6.0 and 8.5 from their 2010s baselines. The scenarios start from slightly different baselines because each one’s projected 2010s climate differs.</p>
+</div>
+</div>
+<div id="cell-fig-instability-change" class="cell" data-execution_count="10">
+<details class="code-fold">
+<summary>Show code</summary>
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>inst85, _ <span class="op">=</span> read(<span class="st">"instability_rcp85_2040_2049"</span>, Resampling.nearest)</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="fl">7.5</span>, <span class="fl">6.2</span>), constrained_layout<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>basemap(ax)</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>ax.imshow(np.ma.masked_invalid(inst85), cmap<span class="op">=</span>cmap, norm<span class="op">=</span>norm, extent<span class="op">=</span>EXT, alpha<span class="op">=</span><span class="fl">0.8</span>,</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>          interpolation<span class="op">=</span><span class="st">"nearest"</span>)</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>scalebar(ax)</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>ax.legend([Patch(facecolor<span class="op">=</span>colours[i]) <span class="cf">for</span> i <span class="kw">in</span> order], [names[i] <span class="cf">for</span> i <span class="kw">in</span> order],</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>          loc<span class="op">=</span><span class="st">"upper left"</span>, bbox_to_anchor<span class="op">=</span>(<span class="fl">1.0</span>, <span class="fl">1.0</span>), frameon<span class="op">=</span><span class="va">False</span>, fontsize<span class="op">=</span><span class="dv">9</span>)<span class="op">;</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="fig-instability-change" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-instability-change-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="index_files/figure-html/fig-instability-change-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-instability-change-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;5: Thaw-weighted instability I under RCP8.5 for 2040–2049, using the same classes as the stability map.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="validation-against-mapped-landslides" class="level3">
+<h3 class="anchored" data-anchor-id="validation-against-mapped-landslides">Validation against mapped landslides</h3>
+<div id="cell-fig-validation" class="cell" data-execution_count="11">
+<details class="code-fold">
+<summary>Show code</summary>
+<div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>v <span class="op">=</span> np.load(RESULTS <span class="op">/</span> <span class="st">"validation.npz"</span>)</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>fig, axes <span class="op">=</span> plt.subplots(<span class="dv">1</span>, <span class="dv">2</span>, figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="fl">3.9</span>), constrained_layout<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>                         gridspec_kw<span class="op">=</span>{<span class="st">"width_ratios"</span>: [<span class="fl">1.5</span>, <span class="dv">1</span>]})</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>bins <span class="op">=</span> np.arange(<span class="op">-</span><span class="dv">20</span>, <span class="dv">91</span>, <span class="fl">2.5</span>)</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">0</span>].hist(v[<span class="st">"none"</span>], bins<span class="op">=</span>bins, density<span class="op">=</span><span class="va">True</span>, histtype<span class="op">=</span><span class="st">"step"</span>, lw<span class="op">=</span><span class="dv">2</span>, color<span class="op">=</span>BLUE)</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">0</span>].hist(v[<span class="st">"slide"</span>], bins<span class="op">=</span>bins, density<span class="op">=</span><span class="va">True</span>, histtype<span class="op">=</span><span class="st">"step"</span>, lw<span class="op">=</span><span class="dv">2</span>, color<span class="op">=</span>ORANGE)</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">0</span>].<span class="bu">set</span>(xlabel<span class="op">=</span><span class="st">"φ_crit (°)"</span>, ylabel<span class="op">=</span><span class="st">"Density"</span>, xlim<span class="op">=</span>(<span class="op">-</span><span class="dv">20</span>, <span class="dv">90</span>))</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">0</span>].text(<span class="dv">4</span>, axes[<span class="dv">0</span>].get_ylim()[<span class="dv">1</span>] <span class="op">*</span> <span class="fl">0.92</span>, <span class="st">"Random absences"</span>, color<span class="op">=</span><span class="st">"#191919"</span>, fontsize<span class="op">=</span><span class="dv">9</span>)</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">0</span>].text(<span class="dv">30</span>, axes[<span class="dv">0</span>].get_ylim()[<span class="dv">1</span>] <span class="op">*</span> <span class="fl">0.35</span>, <span class="st">"Landslides"</span>, color<span class="op">=</span><span class="st">"#191919"</span>, fontsize<span class="op">=</span><span class="dv">9</span>)</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">1</span>].plot([<span class="dv">0</span>, <span class="dv">1</span>], [<span class="dv">0</span>, <span class="dv">1</span>], color<span class="op">=</span><span class="st">"#b3b3b3"</span>, lw<span class="op">=</span><span class="dv">1</span>, ls<span class="op">=</span><span class="st">"--"</span>)</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">1</span>].plot(v[<span class="st">"fpr"</span>], v[<span class="st">"tpr"</span>], color<span class="op">=</span>ORANGE, lw<span class="op">=</span><span class="dv">2</span>)</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">1</span>].<span class="bu">set</span>(xlabel<span class="op">=</span><span class="st">"False positive rate"</span>, ylabel<span class="op">=</span><span class="st">"True positive rate"</span>, xlim<span class="op">=</span>(<span class="dv">0</span>, <span class="dv">1</span>), ylim<span class="op">=</span>(<span class="dv">0</span>, <span class="dv">1</span>), aspect<span class="op">=</span><span class="st">"equal"</span>)</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>axes[<span class="dv">1</span>].text(<span class="fl">0.45</span>, <span class="fl">0.2</span>, <span class="ss">f"AUC = </span><span class="sc">{</span>val[<span class="st">'auc'</span>]<span class="sc">:.2f}</span><span class="ss">"</span>, fontsize<span class="op">=</span><span class="dv">10</span>, color<span class="op">=</span><span class="st">"#191919"</span>)<span class="op">;</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</details>
+<div class="cell-output cell-output-display">
+<div id="fig-validation" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-validation-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="index_files/figure-html/fig-validation-output-1.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-validation-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;6: Thawed critical friction angle at mapped shallow landslides and at the same number of random absences (left), and the ROC curve of a logistic regression on φ_crit (right).
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<div id="475043e8" class="cell" data-execution_count="12">
+<div class="cell-output cell-output-display cell-output-markdown" data-execution_count="12">
+<p>The 3,119 mapped shallow landslides in the frame sit on ground that needs a markedly higher friction angle than random ground: a median of 19.2° against 8.3° (means 20.1° and 12.6°). As a single predictor, <span class="math inline">\varphi_{crit}</span> separates landslides from absences with an <strong>ROC AUC of 0.74</strong>.</p>
+</div>
+</div>
+</section>
 </section>
 <section id="reproduce-it" class="level2">
 <h2 class="anchored" data-anchor-id="reproduce-it">Reproduce it</h2>
-<div class="sourceCode" id="cb4"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> clone https://github.com/qc5h12/permafrost-slope-stability</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> permafrost-slope-stability</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="ex">conda</span> env create <span class="at">-f</span> environment.yml <span class="kw">&amp;&amp;</span> <span class="ex">conda</span> activate pss</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="ex">pytest</span>                     <span class="co"># equation tests</span></span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pss.pipeline     <span class="co"># runs every stage whose inputs are present</span></span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="ex">quarto</span> render              <span class="co"># rebuilds this page into docs/</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> clone https://github.com/qc5h12/permafrost-slope-stability</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> permafrost-slope-stability</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="ex">conda</span> env create <span class="at">-f</span> environment.yml <span class="kw">&amp;&amp;</span> <span class="ex">conda</span> activate pss</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="ex">pytest</span>                     <span class="co"># equation tests</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pss.fetch        <span class="co"># downloads every input (about 3 GB) into data/raw/</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> pss.pipeline     <span class="co"># builds the 60 m grids and writes results/</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a><span class="ex">quarto</span> render              <span class="co"># rebuilds this page into docs/</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<p>Raw and intermediate data are not stored in the repository; the small result tables in <code>results/</code> are.</p>
 </section>
 <section id="references" class="level2">
 <h2 class="anchored" data-anchor-id="references">References</h2>
 <ul>
+<li>Barnes, R., Lehman, C. and Mulla, D. (2014) Priority-flood: an optimal depression-filling and watershed-labeling algorithm for digital elevation models. <em>Computers &amp; Geosciences</em>, 62, 117–127.</li>
 <li>Jorgenson, T. et al.&nbsp;(2008) <em>Permafrost characteristics of Alaska</em>. Ninth International Conference on Permafrost.</li>
 <li>Montgomery, D.R. and Dietrich, W.E. (1994) A physically based model for the topographic control on shallow landsliding. <em>Water Resources Research</em>, 30(4), 1153–1171.</li>
 <li>Nicolazzo, J.A. and Larsen, M.C. (2025) <em>Alaska landslide inventory database</em>. Alaska DGGS. <a href="https://doi.org/10.14509/31697" class="uri">https://doi.org/10.14509/31697</a></li>
 <li>Rawls, W.J., Brakensiek, D.L. and Saxton, K.E. (1982) Estimation of soil water properties. <em>Transactions of the ASAE</em>, 25(5), 1316–1320.</li>
+<li>Scenarios Network for Alaska and Arctic Planning (SNAP). Downscaled CMIP5 projections of temperature and precipitation for Alaska, 771 m. University of Alaska Fairbanks.</li>
+<li>Soil Survey Staff, Natural Resources Conservation Service. Soil Survey Geographic (SSURGO) Database, via Soil Data Access.</li>
+<li>U.S. Geological Survey. 3D Elevation Program 2 arc-second DEM.</li>
 <li>Westermann, S. et al.&nbsp;(2025) ESA Permafrost_cci active layer thickness, v5.0. NERC EDS CEDA.</li>
+<li>Wilson, F.H., Hults, C.P., Mull, C.G. and Karl, S.M. (2015) <em>Geologic map of Alaska</em>. USGS Scientific Investigations Map 3340.</li>
 </ul>
 
 

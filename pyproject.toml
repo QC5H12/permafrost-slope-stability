@@ -3,7 +3,7 @@ name = "pss"
 version = "0.1.0"
 description = "Permafrost-controlled slope stability in the Alaska Range: a reproducible rebuild of a BSc dissertation"
 requires-python = ">=3.10"
-dependencies = ["numpy", "pandas", "geopandas", "rasterio", "shapely", "scikit-learn", "matplotlib", "pyyaml"]
+dependencies = ["numpy", "pandas", "geopandas", "rasterio", "shapely", "scikit-learn", "matplotlib", "pyyaml", "numba", "xarray", "netCDF4"]
 
 [project.optional-dependencies]
 dev = ["pytest", "jupyter"]

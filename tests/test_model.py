@@ -64,3 +64,15 @@ def test_texture_classes():
     assert soils.texture_class(20, 65, 15) == "silt loam"
     assert soils.texture_class(10, 30, 60) == "clay"
     assert soils.ks_from_texture(40, 40, 20) == pytest.approx(1.32 * 0.01 * 24 * 365.25)
+
+
+def test_deposits_from_parent_material():
+    import pandas as pd
+    from pss import deposits
+    pm = pd.DataFrame({
+        "mukey": [1, 1, 1, 1, 2], "cokey": [10, 10, 10, 11, 20], "comppct_r": [60, 60, 60, 40, 100],
+        "pmkind": ["Mossy organic material", "Loess", "Till", "Alluvium", "Organic material"],
+        "pmorder": [1, 2, 3, 1, 1]})
+    out = deposits.mukey_deposits(pm)
+    assert out[1] == "Glacial: old"  # loess cap over till counts as glacial
+    assert 2 not in out.index

@@ -1,30 +1,23 @@
 # Study area and run settings. Paths are relative to the repository root.
 study_area:
-  name: Alaska Range demo tile (Richardson Highway near Isabel Pass)
-  bbox: [-145.75, 63.35, -145.55, 63.45]   # lon/lat W, S, E, N
-  resolution_m: 10                           # dissertation used 5 m IFSAR
+  name: Central Alaska Range
+  # Alaska Albers (EPSG:3338) extent of the original ArcGIS Pro map
+  bounds_3338: [-29190, 1325962, 518951, 1776044]
+  resolution_m: 60
 
 model:
-  form: standard         # "standard" or "original" (formulation of the 2026 study)
-  b: null                # contour width; null = cell size
+  form: standard           # "standard" or "original" (formulation of the 2026 study)
+  default_depth_m: 1.0     # failure depth where Permafrost_cci gives no active layer
+  min_depth_m: 0.3
+  recharge_fraction: 0.25  # effective recharge as a fraction of mean annual precipitation
 
-inputs:
-  dem: https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n64w146/USGS_13_n64w146.tif
-  active_layer_thickness: data/raw/permafrost_cci_alt.tif   # ESA Permafrost_cci ALT v5 (m)
-  recharge: data/raw/nhm_recharge.gpkg                      # NHM HUC12 annual recharge (m/yr), column "q"
-  recharge_column: q
-  surficial_geology: data/raw/geology_jorgenson.gpkg        # Geologic Map of Alaska + Jorgenson deposit crosswalk, column "deposit"
-  landslides: data/raw/alaska_landslides.gpkg               # Alaska landslide inventory, shallow types
-  maat: data/raw/maat/{scenario}_{decade}.tif               # decadal mean annual air temperature (deg C)
-
-soil_defaults:           # used where SSURGO has no data
-  rho_dry: 1.4           # g/cm3
-  theta_v: 0.3
-  ks: 30.0               # m/yr
-
+alt_years: [2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019]
 scenarios: [rcp45, rcp60, rcp85]
-decades: [2010_2019, 2020_2029, 2030_2039, 2040_2049]
-baseline: rcp45_2010_2019
+decades: ["2010_2019", "2020_2029", "2030_2039", "2040_2049"]
+
 validation:
-  n_absence: 3000
+  # shallow, soil-material landslide types from the Alaska landslide inventory
+  movement_categories: [slide, thaw, flow]
+  exclude_material: [bedrock]
+  exclude_depth: [deep]
   seed: 42
