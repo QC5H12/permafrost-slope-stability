@@ -112,3 +112,14 @@ def texture_class(sand, silt, clay):
 def ks_from_texture(sand, silt, clay):
     """Ksat (m/yr) estimated from texture, for map units without ksat_r."""
     return RAWLS_KS_CM_H[texture_class(sand, silt, clay)] * CM_H_TO_M_YR
+
+
+def parent_material(mukeys):
+    """Parent material kinds (copm) for the representative group of each component."""
+    keys = ",".join(str(int(k)) for k in set(mukeys))
+    return _sda(f"""
+        SELECT c.mukey, c.cokey, c.comppct_r, pm.pmkind, pm.pmorder
+        FROM component c
+        LEFT JOIN copmgrp g ON g.cokey = c.cokey AND g.rvindicator = 'Yes'
+        LEFT JOIN copm pm ON pm.copmgrpkey = g.copmgrpkey
+        WHERE c.mukey IN ({keys})""")
